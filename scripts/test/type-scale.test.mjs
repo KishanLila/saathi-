@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ALLOWED = new Set([
   "13px",
@@ -27,7 +28,7 @@ function walk(dir) {
 }
 
 test("font sizes stay on the 13/16/20/32 scale", () => {
-  const files = walk(new URL("../../src", import.meta.url).pathname);
+  const files = walk(fileURLToPath(new URL("../../src", import.meta.url)));
   const bad = [];
   for (const file of files) {
     const source = readFileSync(file, "utf8");
