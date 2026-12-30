@@ -37,6 +37,7 @@ import { PointChat } from "./components/PointChat";
 import { isDesktopApp, notifyDesktop, openMainWindow } from "./lib/desktop";
 import { emitHelperEvent } from "./lib/events";
 import { deleteChat, listChats, saveChat } from "./lib/db";
+import { UndoSnackbar } from "./components/UndoSnackbar";
 import { loadChallenges, loadParcels, loadResults } from "./lib/github";
 import { uid } from "./lib/ids";
 import type { LibraryFile } from "./lib/library";
@@ -96,6 +97,7 @@ export function App() {
   const [permissionBanner, setPermissionBanner] = useState(false);
   const [locked, setLocked] = useState(() => loadSettings().appLock);
   const [chats, setChats] = useState<ChatThread[]>([]);
+  const [chatsReady, setChatsReady] = useState(false);
   const [activeChatId, setActiveChatId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [, setLangTick] = useState(0);
@@ -107,6 +109,7 @@ export function App() {
     const load = () => {
       void listChats().then((rows) => {
         setChats(rows);
+        setChatsReady(true);
         setActiveChatId((current) => {
           const opened = localStorage.getItem("saathi.openChat");
           if (opened && rows.some((chat) => chat.id === opened)) {
@@ -726,6 +729,7 @@ export function App() {
               location.hash = "#/chat";
             }}
             onChange={(chat) => void saveChat(chat).then(() => storeChatSummary(chat))}
+            loading={!chatsReady}
             onDelete={(id) => void deleteChat(id)}
           />
         )}
@@ -840,6 +844,7 @@ export function App() {
           }}
         />
       )}
+      <UndoSnackbar />
       {detailsOpen && !mobile && (
         <div
           className="pane-resizer details-resizer"

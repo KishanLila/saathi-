@@ -14,6 +14,7 @@ import { t } from "../lib/i18n";
 import { uid } from "../lib/ids";
 import type { Suggestion } from "../lib/parcels";
 import { formatIst, nextRunLabel } from "../lib/schedule";
+import { offerUndo } from "../lib/undo";
 import type { AppSettings, MailConfig, ResultItem, Routine, RoutinesFile } from "../types";
 
 const TEMPLATES: { id: string; title: string; routine: Omit<Routine, "id" | "provider" | "model"> }[] = [
@@ -309,7 +310,7 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
         {TEMPLATES.map((tpl) => (
           <div key={tpl.id} className="suggestion">
             <p>{tpl.title}</p>
-            <button className="primary" onClick={() => void enableTemplate(tpl.id)}>Turn on</button>
+            <button onClick={() => void enableTemplate(tpl.id)}>Turn on</button>
           </div>
         ))}
       </section>
@@ -405,8 +406,10 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
               <button onClick={() => setEditing(routine)}>Edit</button>
               <button onClick={() => void runNow(routine).catch((e) => setStatus(String(e.message || e)))}>Test</button>
               <button onClick={() => {
-                if (!confirm("Delete this routine? This cannot be undone.")) return;
+                if (!confirm(`Delete “${routine.name}”? You can undo this from the snackbar.`)) return;
+                const previous = file;
                 void saveAll({ ...file, routines: file.routines.filter((r) => r.id !== routine.id) });
+                offerUndo("Routine deleted", () => saveAll(previous));
               }}>Delete routine</button>
             </div>
             <details>

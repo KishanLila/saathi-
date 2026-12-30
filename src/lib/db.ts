@@ -100,6 +100,11 @@ export async function deleteChat(id: string): Promise<void> {
   stampChats();
 }
 
+export async function restoreChat(chat: ChatThread): Promise<void> {
+  saveDeletedChats(loadDeletedChats().filter((row) => row.id !== chat.id));
+  await saveChat(chat);
+}
+
 export async function replaceChats(chats: ChatThread[], deleted: DeletedChat[]): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {

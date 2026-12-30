@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { addMemory, deleteMemory, searchMemories, updateMemory } from "../lib/memory";
+import { addMemory, deleteMemory, restoreMemories, searchMemories, updateMemory } from "../lib/memory";
+import { offerUndo } from "../lib/undo";
 import { loadProfile, type MemoryItem, type ShareMode } from "../lib/profile";
 
 export function MemoryView({ botId = "" }: { botId?: string }) {
@@ -90,7 +91,12 @@ function MemoryRow({ memory, onChange }: { memory: MemoryItem; onChange: () => v
         Pin
       </label>
       <p className="hint">{memory.botId ? "This bot only" : "Shared with every bot"}</p>
-      <button onClick={() => { deleteMemory(memory.id); onChange(); }}>Delete</button>
+      <button className="danger" onClick={() => {
+        if (!confirm("Delete this memory? You can undo this from the snackbar.")) return;
+        const removed = deleteMemory(memory.id);
+        onChange();
+        if (removed) offerUndo("Memory deleted", () => { restoreMemories([removed]); onChange(); });
+      }}>Delete</button>
     </div>
   );
 }
