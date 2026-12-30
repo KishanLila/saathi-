@@ -1,3 +1,21 @@
 {
-  "suggestions": []
+  "suggestions": [
+    {
+      "id": "sug_mail_daily",
+      "kind": "mail_daily",
+      "title": "Send a daily mail summary at 8:00 IST",
+      "routine": {
+        "name": "Daily mail summary",
+        "prompt": "Summarise important unread email. Do not send any reply.",
+        "enabled": true,
+        "schedule": {
+          "type": "daily",
+          "time": "08:00"
+        },
+        "kind": "mail",
+        "notify": true,
+        "useConnectors": true
+      }
+    }
+  ]
 }
