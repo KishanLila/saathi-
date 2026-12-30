@@ -15,7 +15,7 @@ export async function demoChat(req: ChatRequest): Promise<ProviderTurn> {
     last || "(empty)",
     "",
     "To talk to a real model, open Settings and paste a Gemini or Groq key, or download a local model.",
-    "You can also @mention Nova, Mailo, Tika, Scout, Bolt, or Pixel.",
+    "You can also @mention Nova, Bolt, Mailo, Tika, or Scout.",
   ].join("\n");
   if (req.stream && req.handlers) {
     for (const word of reply.split(/(\s+)/)) {

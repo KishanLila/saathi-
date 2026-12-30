@@ -14,6 +14,7 @@ import {
 import { t } from "../lib/i18n";
 import type { AppSettings, JobRecord, ResultItem } from "../types";
 import { Markdown } from "./Markdown";
+import { loadSkillCache, saveSkillCache, slugify } from "../lib/skills";
 
 export function ActivityView({ settings }: { settings: AppSettings }) {
   const [items, setItems] = useState<ResultItem[]>([]);
@@ -23,6 +24,11 @@ export function ActivityView({ settings }: { settings: AppSettings }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [runs, setRuns] = useState<{ id: number; name: string; status: string; conclusion: string | null; html_url: string }[]>([]);
   const [status, setStatus] = useState(t(settings.uiLang, "loading"));
+  const [teachGoal, setTeachGoal] = useState("");
+  const [teachSteps, setTeachSteps] = useState<string[]>([]);
+  const [teachStep, setTeachStep] = useState("");
+  const [teaching, setTeaching] = useState(false);
+  const [teachStarted, setTeachStarted] = useState(0);
 
   async function refresh() {
     try {
@@ -88,6 +94,33 @@ export function ActivityView({ settings }: { settings: AppSettings }) {
       <h1>{t(settings.uiLang, "activity")}</h1>
       <p className="muted">{status}</p>
       <button onClick={() => void refresh()}>{t(settings.uiLang, "refresh")}</button>
+      <section className="card">
+        <h2>Teach a task</h2>
+        <p className="muted">Record a browser workflow on the bot's computer for up to 10 minutes, then save it as a draft skill. Microphone audio is not recorded.</p>
+        <label>Result you will demonstrate<input value={teachGoal} onChange={(e) => setTeachGoal(e.target.value)} /></label>
+        {!teaching ? (
+          <button className="primary" onClick={() => { setTeaching(true); setTeachStarted(Date.now()); setTeachSteps([]); }}>Teach a task</button>
+        ) : (
+          <>
+            <p className="muted">{Math.max(0, 10 - Math.floor((Date.now() - teachStarted) / 60000))} min left</p>
+            <label>Step<input value={teachStep} onChange={(e) => setTeachStep(e.target.value)} placeholder="Opened the page, clicked Search…" /></label>
+            <button onClick={() => { if (teachStep.trim()) setTeachSteps((rows) => [...rows, teachStep.trim()]); setTeachStep(""); }}>Add step</button>
+            <button className="primary" onClick={() => {
+              const name = teachGoal.trim() || "Taught task";
+              saveSkillCache([{
+                slug: slugify(name),
+                name,
+                description: "Draft skill from a taught browser workflow.",
+                enabled: true,
+                files: [],
+                body: `When to use: ${name}\n\nSteps:\n${teachSteps.map((step, i) => `${i + 1}. ${step}`).join("\n")}\n\nReview this draft before scheduling it.`,
+              }, ...loadSkillCache()]);
+              setTeaching(false);
+              setStatus("Draft skill saved. Test it on a safe example before you rely on it.");
+            }}>Stop and draft skill</button>
+          </>
+        )}
+      </section>
       {challenges.length > 0 && <h2>{t(settings.uiLang, "securityCheck")}</h2>}
       <p className="hint">{challenges.length ? t(settings.uiLang, "challengeHint") : ""}</p>
       {challenges.map((challenge) => (

@@ -40,7 +40,6 @@ const PITCH: Record<string, number> = {
   tika: 1.2,
   scout: 1.1,
   bolt: 0.88,
-  pixel: 1.15,
 };
 
 export function listVoices(): SpeechSynthesisVoice[] {

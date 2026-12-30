@@ -16,10 +16,16 @@ export function TalkMode({
 }) {
   const helper = helperById(settings.activeHelper);
   const [phase, setPhase] = useState<"idle" | "listen" | "think" | "speak">("idle");
+  const talkMood = phase === "listen" ? "listen" : phase === "think" ? "think" : phase === "speak" ? "talk" : "idle";
   const [heard, setHeard] = useState("");
   const [reply, setReply] = useState("");
   const stopRef = useRef(false);
   const recRef = useRef<{ stop: () => void } | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.add("talk-open");
+    return () => document.documentElement.classList.remove("talk-open");
+  }, []);
 
   useEffect(() => {
     stopRef.current = false;
@@ -88,7 +94,7 @@ export function TalkMode({
         ×
       </button>
       <div className={`talk-avatar ${phase}`}>
-        <Avatar helper={helper} size={140} walking={phase === "listen"} />
+        <Avatar helper={helper} size={180} mood={talkMood} lite={settings.lite2d} />
         <div className="mouth" />
       </div>
       <h2>{helper.name}</h2>

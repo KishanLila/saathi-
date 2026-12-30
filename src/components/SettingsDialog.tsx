@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listRecentRuns, testGithub } from "../lib/github";
 import { GEMINI_MODELS, GROQ_MODELS, WASM_MODELS, WEBLLM_MODELS, XAI_MODELS } from "../lib/models";
-import { actionsMinutes, loadUsage } from "../lib/usage";
+import { actionsMinutes, freeQuotaPercent, loadUsage } from "../lib/usage";
 import { loadVault, newVaultItem, saveVault, type VaultItem } from "../lib/vault";
 import { listVoices } from "../lib/voice";
 import { detectWebGpu, downloadWasm, downloadWebLlm, localReady } from "../providers/local";
@@ -41,6 +41,7 @@ export function SettingsDialog({
   const [qr, setQr] = useState("");
   const [linkText, setLinkText] = useState("");
   const [autostart, setAutostartOn] = useState(() => localStorage.getItem("saathi.autostart") === "1");
+  const [signOutAsk, setSignOutAsk] = useState(false);
   const account = loadAccount();
   const usage = loadUsage();
 
@@ -95,6 +96,7 @@ export function SettingsDialog({
             {tab === "General" && (
               <>
                 <h3>Appearance</h3>
+                <div className="settings-card">
                 <label>Theme
                   <select value={settings.theme} onChange={(e) => patch({ theme: e.target.value as AppSettings["theme"] })}>
                     <option value="system">Follow system</option>
@@ -121,21 +123,27 @@ export function SettingsDialog({
                     <option value="gu">ગુજરાતી</option>
                   </select>
                 </label>
+                </div>
                 <h3>Input</h3>
+                <div className="settings-card">
                 <label className="check"><input type="checkbox" checked={settings.spellCheck} onChange={(e) => patch({ spellCheck: e.target.checked })} /> Check spelling while typing</label>
                 <label className="check"><input type="checkbox" checked={settings.sendWithCtrlEnter} onChange={(e) => patch({ sendWithCtrlEnter: e.target.checked })} /> Send with Ctrl+Enter</label>
-                <label>Microphone / voice
+                <label>Microphone
                   <select value={settings.voiceName} onChange={(e) => patch({ voiceName: e.target.value })}>
                     <option value="">Browser default</option>
                     {voices.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
                   </select>
                 </label>
+                </div>
                 <h3>Updates</h3>
-                <p>Saathi 1.0.0 · GitHub Pages serves the latest build after you push.</p>
+                <div className="settings-card">
+                <p>Saathi updates · 1.0.0</p>
                 <button onClick={() => setStatus("Reload the page to pick up the latest GitHub Pages build.")}>Check for updates</button>
                 <label className="check"><input type="checkbox" checked={settings.autoUpdate} onChange={(e) => patch({ autoUpdate: e.target.checked })} /> Update automatically while you're away</label>
                 <button onClick={() => void navigator.clipboard.writeText("1.0.0").then(() => setStatus("Version copied."))}>Copy version</button>
+                </div>
                 <h3>Performance</h3>
+                <div className="settings-card">
                 <label className="check"><input type="checkbox" checked={settings.hardwareAcceleration} onChange={(e) => patch({ hardwareAcceleration: e.target.checked })} /> Use hardware acceleration</label>
                 <p className="hint">{gpu}</p>
                 {(settings.localMode === "ollama" || settings.localMode === "lmstudio") && (
@@ -168,6 +176,7 @@ export function SettingsDialog({
                   }}>Download model</button>
                 )}
                 <p className="hint">{progress || (localReady(settings.localMode === "wasm" ? "wasm" : "webllm", settings.localMode === "wasm" ? settings.wasmModel : settings.localModel) ? "Local model ready." : "")}</p>
+                </div>
               </>
             )}
             {tab === "Account" && (
@@ -198,13 +207,21 @@ export function SettingsDialog({
                 {qr && <img src={qr} alt="Encrypted setup QR" width={180} height={180} />}
                 {linkText && <textarea readOnly rows={3} value={linkText} />}
                 <p className="hint">The QR holds the encrypted GitHub setup. The other device still needs the passphrase.</p>
-                <button onClick={() => {
-                  if (!confirm("Sign out of this device?")) return;
-                  saveAccount({ ...account, signedIn: false, localOnly: false });
-                  patch({ githubToken: "" });
-                  setStatus("Signed out of this device. Encrypted files stay in the repository.");
-                  onSignedOut?.();
-                }}>Sign out of this device</button>
+                <button onClick={() => setSignOutAsk(true)}>Sign out</button>
+                {signOutAsk && (
+                  <div className="card confirm-dialog">
+                    <strong>Sign out?</strong>
+                    <div className="row-actions">
+                      <button onClick={() => setSignOutAsk(false)}>Cancel</button>
+                      <button className="primary" onClick={() => {
+                        saveAccount({ ...account, signedIn: false, localOnly: false });
+                        patch({ githubToken: "" });
+                        setSignOutAsk(false);
+                        onSignedOut?.();
+                      }}>Sign out</button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
             {tab === "Usage" && (
@@ -212,6 +229,7 @@ export function SettingsDialog({
                 <h3>Manage plan</h3>
                 <p>Saathi runs on free tiers you control. There is no paid plan inside the app.</p>
                 <h3>Usage</h3>
+                <p>{freeQuotaPercent(usage)}% of the free local allowance used</p>
                 {Object.entries(usage.calls).map(([provider, count]) => (
                   <p key={provider}>{provider}: {count} API call(s)</p>
                 ))}
@@ -257,7 +275,9 @@ export function SettingsDialog({
                 {settings.provider === "xai" && <label>Model<select value={settings.models.xai} onChange={(e) => patch({ models: { ...settings.models, xai: e.target.value } })}>{XAI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
                 <label>System prompt<textarea rows={4} value={settings.systemPrompt} onChange={(e) => patch({ systemPrompt: e.target.value })} /></label>
                 <label className="check"><input type="checkbox" checked={settings.helpersEnabled} onChange={(e) => patch({ helpersEnabled: e.target.checked })} /> Show roaming helpers</label>
-                <label>How many roam<input type="number" min={1} max={6} value={settings.helperCount} onChange={(e) => patch({ helperCount: Number(e.target.value) })} /></label>
+                <label>How many roam<input type="number" min={1} max={5} value={settings.helperCount} onChange={(e) => patch({ helperCount: Number(e.target.value) })} /></label>
+                <label className="check"><input type="checkbox" checked={settings.lite2d} onChange={(e) => patch({ lite2d: e.target.checked })} /> Lite 2D mode</label>
+                <p className="hint">Lite 2D mode draws flat characters for low-end phones and devices without WebGL.</p>
                 <label className="check"><input type="checkbox" checked={settings.autoSpeak} onChange={(e) => patch({ autoSpeak: e.target.checked })} /> Speak every reply aloud</label>
                 <label>Voice speed {settings.voiceRate.toFixed(1)}<input type="range" min="0.6" max="1.6" step="0.1" value={settings.voiceRate} onChange={(e) => patch({ voiceRate: Number(e.target.value) })} /></label>
                 <label>Custom model id<input value={settings.customModel} onChange={(e) => patch({ customModel: e.target.value })} /></label>
@@ -292,12 +312,18 @@ export function SettingsDialog({
                   </label>
                 )}
                 <h3>Import memory</h3>
-                <p className="hint">Open About me to approve memories. Import copies a note into About me after you confirm.</p>
+                <button onClick={() => {
+                  const text = prompt("Import memory to Saathi");
+                  if (text?.trim()) setStatus("Open About me and choose Add to memory after you confirm the note.");
+                }}>Import</button>
+                <p className="hint">Import memory to Saathi. Confirm the note before it is added.</p>
               </>
             )}
             {tab === "Permissions" && (
               <>
                 <h3>Approvals</h3>
+                <h3>Custom rules</h3>
+                <p className="hint">Add a rule when an action should always ask, or run without asking.</p>
                 <label>Review mode
                   <select value={settings.permissions.reviewMode} onChange={(e) => patch({ permissions: { ...settings.permissions, reviewMode: e.target.value as "auto" | "everything" } })}>
                     <option value="auto">Auto-review</option>
@@ -332,6 +358,14 @@ export function SettingsDialog({
                 <p className="hint">Browser calls go out from this device. Background pages run on the GitHub Actions computer.</p>
                 <h3>Sign-in and purchases</h3>
                 <p>Saathi never completes a login, OTP, CAPTCHA, or purchase for you.</p>
+                <h3>This computer</h3>
+                <label>Open files and run tasks here
+                  <select value={settings.permissions.shellOnRunner} onChange={(e) => patch({ permissions: { ...settings.permissions, shellOnRunner: e.target.value as AskMode } })}>
+                    <option value="allow">Always allow</option>
+                    <option value="ask">Ask every time</option>
+                    <option value="never">Never allow</option>
+                  </select>
+                </label>
                 <h3>Devices</h3>
                 <p>This browser · GitHub Actions runner{settings.overlayEnabled ? " · Android phone overlay" : ""}</p>
               </>

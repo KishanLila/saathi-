@@ -71,8 +71,9 @@ export function defaultSettings(): AppSettings {
     },
     systemPrompt: DEFAULT_SYSTEM,
     helpersEnabled: true,
-    helperCount: 6,
+    helperCount: 5,
     activeHelper: "nova",
+    lite2d: false,
     voiceLang: "en-IN",
     uiLang: "auto",
     overlayEnabled: false,
@@ -81,7 +82,7 @@ export function defaultSettings(): AppSettings {
     voiceRate: 1,
     voicePitch: 1,
     cloudTtsKey: "",
-    theme: "system",
+    theme: "dark",
     accent: "#e8b86d",
     accentMode: "bot",
     spellCheck: true,
@@ -98,6 +99,10 @@ export function defaultSettings(): AppSettings {
       reviewMode: "auto",
     },
     chatHistoryRecall: true,
+    haptics: true,
+    notificationsOn: true,
+    dataSharing: false,
+    appLock: false,
   };
 }
 
@@ -121,6 +126,13 @@ export function loadSettings(): AppSettings {
       keys: { ...base.keys, ...(parsed.keys || {}) },
       connectors: { ...base.connectors, ...(parsed.connectors || {}) },
       permissions: { ...base.permissions, ...(parsed.permissions || {}), trades: "ask" },
+      haptics: parsed.haptics ?? base.haptics,
+      notificationsOn: parsed.notificationsOn ?? base.notificationsOn,
+      dataSharing: parsed.dataSharing ?? base.dataSharing,
+      appLock: parsed.appLock ?? base.appLock,
+      helperCount: Math.max(1, Math.min(5, parsed.helperCount ?? base.helperCount)),
+      activeHelper: parsed.activeHelper === "pixel" ? "nova" : parsed.activeHelper || base.activeHelper,
+      lite2d: parsed.lite2d ?? base.lite2d,
     };
   } catch {
     return defaultSettings();

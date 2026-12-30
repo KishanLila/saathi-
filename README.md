@@ -2,7 +2,7 @@
 
 Saathi means companion in Hindi and Gujarati. It is a personal AI assistant for phone and Windows. The website runs on GitHub Pages. Background work runs on GitHub Actions. There is no always-on server, and this setup is meant to stay on free tiers.
 
-The default bot name is **Saathi**. You can rename the bot and upload an icon in Settings. Helpers keep their own names: Nova, Mailo, Tika, Scout, Bolt, and Pixel. Every helper can do every task. Specialties are personality only.
+The default bot name is **Saathi**. You can rename the bot and upload an icon in Settings. Helpers keep their own names: Nova the robot, Bolt the lion, Mailo the dog, Tika the cat, and Scout the bird. Every helper can do every task. Specialties are personality only. The characters are 3D. Turn on Lite 2D mode in Settings on a low-end phone or a device without WebGL. Model sources and licences are in CREDITS.md.
 
 ## What you get
 
@@ -12,7 +12,7 @@ The default bot name is **Saathi**. You can rename the bot and upload an icon in
 - Skills, Library, Routines, Connectors, Parcels, About me, and Settings
 - Markets, Deriv read-only view, trains and PNR, notes, study coach, and government services
 - WhatsApp reply drafts, bills, price watches, scanner, festivals, and screen helper
-- Six roaming helpers in the app, an Android overlay APK, and a Windows desktop app
+- Five roaming 3D helpers in the app, an Android overlay APK, and a Windows desktop app
 - One Saathi account across web, Android, and Windows, synced with a passphrase
 - Mail summaries, calendar, Drive, web search, weather, parcels, and phone alerts
 - Human takeover when a background page asks for a CAPTCHA, login, OTP, or security question
@@ -232,7 +232,7 @@ The Windows app is built with Tauri. GitHub Actions on `windows-latest` builds a
 2. The installer is unsigned. If SmartScreen appears, choose **More info**, then **Run anyway**.
 3. The app adds a system tray icon, a **Start when Windows logs in** toggle, and **Ctrl+Shift+Space** to open quick chat.
 4. Native notifications appear for routine and job results.
-5. The six characters can roam on the Windows desktop over other apps. The overlay is transparent and always on top. Clicks pass through except on a character. Tap a character for the same menu, screen helper, and voice.
+5. The five characters can roam on the Windows desktop over other apps. The overlay is transparent and always on top. Clicks pass through except on a character. Tap a character for the same menu, screen helper, and voice.
 6. Screen helper asks you to share a screen before it captures.
 7. Local Ollama or LM Studio on the PC can be used from Settings. Allow the local URL if the browser or app asks.
 

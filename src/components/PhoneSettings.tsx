@@ -1,41 +1,188 @@
-const ROWS = [
-  ["account", "Account"],
-  ["usage", "Usage"],
-  ["notifications", "Notifications"],
-  ["appearance", "Appearance"],
-  ["language", "Language"],
-  ["plugins", "Connect apps"],
-  ["permissions", "Permissions"],
-  ["autoreview", "Auto-review"],
-  ["rules", "Custom rules"],
-  ["timezone", "Time zone"],
-  ["devices", "Manage devices"],
-  ["memory", "Import memory"],
-  ["vault", "Vault"],
-  ["computer", "Bot's computer"],
-  ["help", "Help Center"],
-  ["legal", "Legal"],
-] as const;
+import { useState } from "react";
+import type { AppSettings } from "../types";
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "S") + (parts[1]?.[0] || "")).toUpperCase();
+}
+
+function themeLabel(theme: AppSettings["theme"]): string {
+  if (theme === "system") return "System";
+  if (theme === "dark") return "Dark";
+  if (theme === "light") return "Light";
+  return theme;
+}
+
+function languageLabel(lang: AppSettings["uiLang"]): string {
+  if (lang === "auto") return "System";
+  if (lang === "hi") return "हिन्दी";
+  if (lang === "gu") return "ગુજરાતી";
+  return "English";
+}
 
 export function PhoneSettings({
-  name,
+  settings,
+  usagePercent,
+  onClose,
   onOpen,
+  onToggle,
 }: {
-  name: string;
-  onOpen: (id: (typeof ROWS)[number][0]) => void;
+  settings: AppSettings;
+  usagePercent: number;
+  onClose: () => void;
+  onOpen: (id: string) => void;
+  onToggle: (key: "notificationsOn" | "haptics" | "dataSharing" | "appLock" | "lite2d") => void;
 }) {
+  const [sheet, setSheet] = useState<"sharing" | "passkeys" | "">("");
+  const review = settings.permissions.reviewMode === "everything" ? "Run Everything" : "Auto-review on";
   return (
-    <div className="page phone-settings">
-      <h1>Settings</h1>
-      <button className="phone-settings-row" onClick={() => onOpen("account")}>
-        <strong>{name}</strong>
-        <span className="muted">Account</span>
+    <div className="phone-sheet">
+      <button className="round-btn sheet-close" onClick={onClose} aria-label="Close">×</button>
+      <button className="settings-card promo-card" onClick={() => onOpen("keys")}>
+        <span className="promo-icon">🚀</span>
+        <span>
+          <strong>Set up AI keys</strong>
+          <em>Add a free Gemini or Groq key so Saathi can reply</em>
+        </span>
+        <span className="chevron">›</span>
       </button>
-      {ROWS.filter((row) => row[0] !== "account").map(([id, label]) => (
-        <button key={id} className="phone-settings-row" onClick={() => onOpen(id)}>
-          {label}
+      <div className="settings-card">
+        <button className="settings-row account-row" onClick={() => onOpen("account")}>
+          <span className="initials">{initials(settings.displayName)}</span>
+          <span>
+            <strong>{settings.displayName}</strong>
+            <em>{settings.githubOwner || "Add your GitHub username"}</em>
+          </span>
+          <span className="chevron">›</span>
         </button>
-      ))}
+        <button className="settings-row" onClick={() => onOpen("usage")}>
+          <span>Usage</span>
+          <span className="row-value">{usagePercent}%</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("account")}>
+          <span>Manage account</span>
+          <span className="chevron">›</span>
+        </button>
+      </div>
+      <p className="settings-kicker">General</p>
+      <div className="settings-card">
+        <div className="settings-row">
+          <span>Notifications</span>
+          <button className={`pill-switch ${settings.notificationsOn ? "on" : ""}`} aria-label="Notifications" onClick={() => onToggle("notificationsOn")} />
+        </div>
+        <button className="settings-row" onClick={() => onOpen("appearance")}>
+          <span>Appearance</span>
+          <span className="row-value">{themeLabel(settings.theme)}</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("language")}>
+          <span>Language</span>
+          <span className="row-value">{languageLabel(settings.uiLang)}</span>
+          <span className="chevron">›</span>
+        </button>
+        <div className="settings-row">
+          <span>Haptics</span>
+          <button className={`pill-switch ${settings.haptics ? "on" : ""}`} aria-label="Haptics" onClick={() => onToggle("haptics")} />
+        </div>
+        <div className="settings-row">
+          <span>Lite 2D mode</span>
+          <button className={`pill-switch ${settings.lite2d ? "on" : ""}`} aria-label="Lite 2D mode" onClick={() => onToggle("lite2d")} />
+        </div>
+        <button className="settings-row" onClick={() => setSheet("sharing")}>
+          <span>Data sharing</span>
+          <span className="row-value">{settings.dataSharing ? "On" : "Off"}</span>
+          <span className="chevron">›</span>
+        </button>
+      </div>
+      <p className="settings-kicker">Apps</p>
+      <div className="settings-card">
+        <button className="settings-row" onClick={() => onOpen("plugins")}>
+          <span>
+            <strong>Connect apps</strong>
+            <em>Search plugins</em>
+          </span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("texting")}>
+          <span>
+            <strong>Texting</strong>
+            <em>Message your main bot from anywhere</em>
+          </span>
+          <span className="chevron">›</span>
+        </button>
+      </div>
+      <p className="settings-kicker">Bot</p>
+      <div className="settings-card">
+        <button className="settings-row" onClick={() => onOpen("permissions")}>
+          <span>
+            <strong>Permissions</strong>
+            <em>{review} · 0 rules</em>
+          </span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("timezone")}>
+          <span>Time zone</span>
+          <span className="row-value">{settings.timezone || "Asia/Kolkata"}</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("devices")}>
+          <span>Manage devices</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("memory")}>
+          <span>Import memory</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("vault")}>
+          <span>
+            <strong>Vault</strong>
+            <em>Logins, cards and contact info Saathi can use</em>
+          </span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => setSheet("passkeys")}>
+          <span>
+            <strong>Passkeys</strong>
+            <em>Approve with your fingerprint, face, or screen lock</em>
+          </span>
+          <span className="row-value">{settings.appLock ? "On" : "Off"}</span>
+          <span className="chevron">›</span>
+        </button>
+      </div>
+      <p className="settings-kicker">Computer</p>
+      <div className="settings-card">
+        <button className="settings-row" onClick={() => onOpen("computer")}>
+          <span>Bot's computer</span>
+          <span className="chevron">›</span>
+        </button>
+      </div>
+      {sheet && (
+        <div className="gb-dialog-backdrop" onClick={() => setSheet("")}>
+          <div className="card edit-sheet" onClick={(e) => e.stopPropagation()}>
+            {sheet === "sharing" ? (
+              <>
+                <strong>Data sharing</strong>
+                <p className="muted">Saathi keeps chats and keys on this device. Turn this on only if you want optional usage counts included in encrypted sync.</p>
+                <div className="settings-row">
+                  <span>Share usage counts</span>
+                  <button className={`pill-switch ${settings.dataSharing ? "on" : ""}`} aria-label="Data sharing" onClick={() => onToggle("dataSharing")} />
+                </div>
+              </>
+            ) : (
+              <>
+                <strong>Passkeys</strong>
+                <p className="muted">Lock Saathi on this device and approve with your fingerprint, face, or screen lock.</p>
+                <div className="settings-row">
+                  <span>Biometric app lock</span>
+                  <button className={`pill-switch ${settings.appLock ? "on" : ""}`} aria-label="Biometric app lock" onClick={() => onToggle("appLock")} />
+                </div>
+              </>
+            )}
+            <button onClick={() => setSheet("")}>Close</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

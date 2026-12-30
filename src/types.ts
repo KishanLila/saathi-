@@ -128,6 +128,7 @@ export interface AppSettings {
   helpersEnabled: boolean;
   helperCount: number;
   activeHelper: string;
+  lite2d: boolean;
   voiceLang: "en-IN" | "hi-IN" | "gu-IN";
   uiLang: "auto" | "en" | "hi" | "gu";
   overlayEnabled: boolean;
@@ -147,6 +148,10 @@ export interface AppSettings {
   activeBotId: string;
   permissions: PermissionSettings;
   chatHistoryRecall: boolean;
+  haptics: boolean;
+  notificationsOn: boolean;
+  dataSharing: boolean;
+  appLock: boolean;
 }
 
 export interface RoutineScheduleDaily {
@@ -163,6 +168,13 @@ export interface RoutineScheduleWeekly {
   time: string;
 }
 export type RoutineSchedule = RoutineScheduleDaily | RoutineScheduleInterval | RoutineScheduleWeekly;
+export type RoutineTrigger = "schedule" | "email" | "webhook" | "github" | "page";
+
+export interface RoutineRun {
+  at: string;
+  status: "running" | "ok" | "error";
+  detail?: string;
+}
 
 export interface Routine {
   id: string;
@@ -175,6 +187,13 @@ export interface Routine {
   notify: boolean;
   useConnectors: boolean;
   kind?: "prompt" | "parcels" | "mail" | "bills" | "brief" | "prices" | "occasions" | "markets" | "deriv" | "trains" | "govt" | "health";
+  botId?: string;
+  trigger?: RoutineTrigger;
+  emailFrom?: string;
+  webhookKey?: string;
+  githubRepo?: string;
+  pageUrl?: string;
+  runs?: RoutineRun[];
 }
 
 export interface RoutinesFile {

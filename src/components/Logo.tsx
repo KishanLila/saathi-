@@ -1,9 +1,9 @@
-export function Logo({ name, avatar, size = 36 }: { name: string; avatar?: string; size?: number }) {
+export function Logo({ name, avatar, size = 36, mood = "" }: { name: string; avatar?: string; size?: number; mood?: "" | "working" | "thinking" | "listening" }) {
   if (avatar) {
-    return <img className="bot-avatar" src={avatar} alt="" width={size} height={size} />;
+    return <img className={`bot-avatar ${mood}`} src={avatar} alt="" width={size} height={size} />;
   }
   return (
-    <svg className="bot-logo" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <svg className={`bot-logo ${mood}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <rect x="2" y="2" width="60" height="60" rx="18" fill="var(--gold)" />
       <circle cx="24" cy="30" r="10" fill="#1a1408" />
       <circle cx="42" cy="30" r="10" fill="#fff8ea" />

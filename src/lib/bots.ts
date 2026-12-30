@@ -1,4 +1,5 @@
 import { HELPERS, type HelperId } from "../mascots/cast";
+import type { ProviderId } from "../types";
 import { uid } from "./ids";
 
 export interface SaathiBot {
@@ -15,6 +16,14 @@ export interface SaathiBot {
   memory: string;
   skillSlugs: string[];
   createdAt: number;
+  personaPrompt: string;
+  provider: ProviderId | "";
+  model: string;
+  voiceLang: "en-IN" | "hi-IN" | "gu-IN" | "";
+  notificationsOn: boolean;
+  speakByDefault: boolean;
+  kind: "bot" | "group";
+  memberIds: string[];
 }
 
 const KEY = "saathi.bots.v1";
@@ -35,6 +44,14 @@ export function defaultBots(mainName = "Saathi"): SaathiBot[] {
     memory: "",
     skillSlugs: [],
     createdAt: now,
+    personaPrompt: "",
+    provider: "",
+    model: "",
+    voiceLang: "",
+    notificationsOn: true,
+    speakByDefault: false,
+    kind: "bot",
+    memberIds: [],
   };
   const characters = HELPERS.map((helper, index) => ({
     id: helper.id,
@@ -50,6 +67,14 @@ export function defaultBots(mainName = "Saathi"): SaathiBot[] {
     memory: "",
     skillSlugs: [],
     createdAt: now + index + 1,
+    personaPrompt: "",
+    provider: "" as const,
+    model: "",
+    voiceLang: "" as const,
+    notificationsOn: true,
+    speakByDefault: false,
+    kind: "bot" as const,
+    memberIds: [] as string[],
   }));
   return [main, ...characters];
 }
@@ -62,11 +87,11 @@ export function loadBots(mainName = "Saathi"): SaathiBot[] {
       localStorage.setItem(KEY, JSON.stringify(fresh));
       return fresh;
     }
-    const parsed = JSON.parse(raw) as SaathiBot[];
-    if (!parsed.length) return defaultBots(mainName);
+    const parsed = (JSON.parse(raw) as SaathiBot[]).filter((bot) => bot.id !== "pixel");
+    if (!parsed.length) return defaultBots(mainName).map(normalizeBot);
     const have = new Set(parsed.map((bot) => bot.id));
     const missing = defaultBots(mainName).filter((bot) => !have.has(bot.id));
-    return [...parsed, ...missing];
+    return [...parsed, ...missing].map(normalizeBot);
   } catch {
     return defaultBots(mainName);
   }
@@ -110,7 +135,68 @@ export function createBot(name: string, characterId: HelperId = "nova"): SaathiB
     memory: "",
     skillSlugs: [],
     createdAt: Date.now(),
+    personaPrompt: "",
+    provider: "",
+    model: "",
+    voiceLang: "",
+    notificationsOn: true,
+    speakByDefault: false,
+    kind: "bot",
+    memberIds: [],
   };
+}
+
+export function createGroup(name: string, memberIds: string[]): SaathiBot {
+  const members = memberIds.slice(0, 6);
+  return {
+    ...createBot(name.trim() || "Group chat", "nova"),
+    description: `${members.length} bots`,
+    kind: "group",
+    memberIds: members,
+  };
+}
+
+export function normalizeBot(bot: SaathiBot): SaathiBot {
+  return {
+    ...bot,
+    personaPrompt: bot.personaPrompt || "",
+    provider: bot.provider || "",
+    model: bot.model || "",
+    voiceLang: bot.voiceLang || "",
+    notificationsOn: bot.notificationsOn ?? true,
+    speakByDefault: bot.speakByDefault ?? false,
+    skillSlugs: bot.skillSlugs || [],
+    kind: bot.kind === "group" ? "group" : "bot",
+    memberIds: bot.memberIds || [],
+    characterId: HELPERS.some((helper) => helper.id === bot.characterId) ? bot.characterId : "nova",
+  };
+}
+
+export function duplicateBot(bot: SaathiBot): SaathiBot {
+  return normalizeBot({
+    ...bot,
+    id: uid("bot"),
+    name: `${bot.name} copy`,
+    pinned: false,
+    hidden: false,
+    unread: false,
+    main: false,
+    createdAt: Date.now(),
+  });
+}
+
+export function exportBotPayload(bot: SaathiBot): string {
+  return JSON.stringify({
+    name: bot.name,
+    description: bot.description,
+    characterId: bot.characterId,
+    personaPrompt: bot.personaPrompt,
+    provider: bot.provider,
+    model: bot.model,
+    voiceLang: bot.voiceLang,
+    memory: bot.memory,
+    skillSlugs: bot.skillSlugs,
+  }, null, 2);
 }
 
 export function patchBot(bots: SaathiBot[], id: string, partial: Partial<SaathiBot>): SaathiBot[] {

@@ -30,7 +30,8 @@ import { StudyView } from "./components/StudyView";
 import { TrainsView } from "./components/TrainsView";
 import { WhatsAppView } from "./components/WhatsAppView";
 import { loadAccount, needsSignIn, saveAccount } from "./lib/account";
-import { botById, createBot, hiddenBots, loadBots, patchBot, saveBots, visibleBots, type SaathiBot } from "./lib/bots";
+import { botById, createBot, createGroup, hiddenBots, loadBots, patchBot, saveBots, visibleBots, type SaathiBot } from "./lib/bots";
+import { PointChat } from "./components/PointChat";
 import { isDesktopApp, notifyDesktop, openMainWindow } from "./lib/desktop";
 import { emitHelperEvent } from "./lib/events";
 import { deleteChat, listChats, saveChat } from "./lib/db";
@@ -40,20 +41,24 @@ import type { LibraryFile } from "./lib/library";
 import { isNativeApp, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
 import { storeChatSummary } from "./lib/memory";
 import { loadSettings, saveSettings } from "./lib/settings";
+import { freeQuotaPercent } from "./lib/usage";
+import { ensureNotifyPermission } from "./lib/notes";
 import { syncAccount } from "./lib/sync";
 import { applyTheme } from "./lib/theme";
+import { applyLayoutClass, phoneLayout } from "./lib/layout";
 import { Logo } from "./components/Logo";
+import { BotFace } from "./mascots/Avatar";
 import { MascotLayer } from "./mascots/MascotLayer";
 import type { Helper, HelperAction } from "./mascots/cast";
 import type { AppSettings, ChatThread } from "./types";
 
 const MORE = ["markets", "trains", "notes", "study", "govt", "bills", "prices", "scan", "whatsapp", "occasions", "screen"];
-const PAGES = ["chat", "home", "plugins", "connectors", "skills", "library", "routines", "parcels", "more", "about", "settings", "activity", "profile", ...MORE];
+const PAGES = ["chat", "home", "plugins", "connectors", "skills", "library", "routines", "parcels", "more", "about", "settings", "activity", "profile", "point-chat", ...MORE];
 
 function currentTab(): string {
   const hash = location.hash.replace("#/", "") || "";
-  if (hash.startsWith("overlay") || hash === "desktop-overlay") return hash;
-  if (!hash) return window.matchMedia("(max-width: 900px)").matches ? "home" : "chat";
+  if (hash.startsWith("overlay") || hash === "desktop-overlay" || hash === "android-characters") return hash;
+  if (!hash) return phoneLayout() ? "home" : "chat";
   return PAGES.includes(hash) ? hash : "chat";
 }
 
@@ -73,8 +78,14 @@ export function App() {
   const [compact, setCompact] = useState(false);
   const [jump, setJump] = useState(false);
   const [query, setQuery] = useState("");
-  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 900px)").matches);
+  const [mobile, setMobile] = useState(() => phoneLayout());
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [chatMore, setChatMore] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [detailsWidth, setDetailsWidth] = useState(340);
+  const [dragBot, setDragBot] = useState("");
   const [signedGate, setSignedGate] = useState(() => needsSignIn());
+  const [locked, setLocked] = useState(() => loadSettings().appLock);
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [activeChatId, setActiveChatId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -156,7 +167,8 @@ export function App() {
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 900px)");
-    const sync = () => setMobile(mq.matches);
+    const sync = () => setMobile(applyLayoutClass());
+    sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
@@ -166,7 +178,7 @@ export function App() {
       const next = currentTab();
       setTab(next);
       window.scrollTo(0, 0);
-      if (next === "settings" && !window.matchMedia("(max-width: 900px)").matches) setSettingsOpen(true);
+      if (next === "settings" && !phoneLayout()) setSettingsOpen(true);
     };
     const onLang = () => setLangTick((n) => n + 1);
     const onBots = () => setBots(loadBots(settings.botName));
@@ -178,7 +190,7 @@ export function App() {
     window.addEventListener("lumen-lang", onLang);
     window.addEventListener("saathi-bots", onBots);
     window.addEventListener("saathi-synced", onSynced);
-    if (!location.hash) location.hash = window.matchMedia("(max-width: 900px)").matches ? "#/home" : "#/chat";
+    if (!location.hash) location.hash = phoneLayout() ? "#/home" : "#/chat";
     document.documentElement.lang = settings.uiLang === "auto" ? "en" : settings.uiLang;
     document.title = settings.botName || "Saathi";
     return () => {
@@ -196,9 +208,16 @@ export function App() {
         event.preventDefault();
         setSettingsOpen(true);
       }
-      if (meta && event.key.toLowerCase() === "n") {
+      if (meta && event.shiftKey && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        addGroup();
+      } else if (meta && event.key.toLowerCase() === "n") {
         event.preventDefault();
         addBot();
+      }
+      if (event.altKey && event.code === "Space") {
+        event.preventDefault();
+        location.hash = "#/point-chat";
       }
       if (meta && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -323,6 +342,14 @@ export function App() {
     location.hash = "#/chat";
   }
 
+  function addGroup() {
+    const members = visibleBots(bots).filter((bot) => bot.kind !== "group").slice(0, 3).map((bot) => bot.id);
+    const group = createGroup("Group chat", members);
+    commitBots([...bots, group]);
+    setSettings((s) => ({ ...s, activeBotId: group.id }));
+    location.hash = "#/chat";
+  }
+
   function openBot(bot: SaathiBot) {
     setSettings((s) => ({ ...s, activeBotId: bot.id, activeHelper: bot.characterId }));
     commitBots(patchBot(bots, bot.id, { unread: false }));
@@ -330,7 +357,7 @@ export function App() {
     location.hash = "#/chat";
   }
 
-  const overlay = tab.startsWith("overlay") || tab === "desktop-overlay";
+  const overlay = tab.startsWith("overlay") || tab === "desktop-overlay" || tab === "android-characters";
   const page = useMemo(() => {
     if (tab.startsWith("overlay-setup")) return <OverlaySetup settings={settings} onChange={setSettings} />;
     if (tab.startsWith("overlay")) return <OverlayChat settings={settings} />;
@@ -342,6 +369,7 @@ export function App() {
           onQuery={setQuery}
           onOpen={openBot}
           onNew={addBot}
+          onGroup={addGroup}
           onPatch={(id, partial) => commitBots(patchBot(bots, id, partial))}
           onDelete={(id) => commitBots(bots.filter((bot) => bot.id !== id || bot.main))}
         />
@@ -351,21 +379,38 @@ export function App() {
       return (
         <PhoneBotProfile
           bot={activeBot}
+          settings={settings}
           onBack={() => {
             location.hash = "#/chat";
           }}
-          onEdit={() => {
-            const name = prompt("Bot name", activeBot.name);
-            if (name) commitBots(patchBot(bots, activeBot.id, { name }));
+          onBot={(next) => commitBots(bots.map((bot) => (bot.id === next.id ? next : bot)))}
+          onDuplicate={(bot) => {
+            commitBots([...bots, bot]);
+            setSettings((s) => ({ ...s, activeBotId: bot.id, activeHelper: bot.characterId }));
+            location.hash = "#/chat";
+          }}
+          onHide={() => {
+            commitBots(patchBot(bots, activeBot.id, { hidden: true }));
+            location.hash = "#/home";
+          }}
+          onDelete={() => {
+            if (activeBot.main) return;
+            commitBots(bots.filter((bot) => bot.id !== activeBot.id));
+            location.hash = "#/home";
           }}
           onOpen={(row) => {
-            if (row === "Routines") location.hash = "#/routines";
-            if (row === "Library") location.hash = "#/library";
-            if (row === "Computer") location.hash = "#/activity";
-            if (row === "Members") setDetailsOpen(true);
-            if (row === "Instructions") setSettingsOpen(true);
-            if (row === "Notifications") location.hash = "#/settings";
-            if (row === "Skills") location.hash = "#/skills";
+            if (row === "add-routine") {
+              setDraft("Set up a routine to ");
+              location.hash = "#/chat";
+            }
+            if (row === "routines") location.hash = "#/routines";
+            if (row === "library") location.hash = "#/library";
+            if (row === "computer" || row === "jobs") location.hash = "#/activity";
+            if (row === "skills") location.hash = "#/skills";
+            if (row === "telegram") {
+              setSettingsTab("Bot");
+              setSettingsOpen(true);
+            }
           }}
         />
       );
@@ -373,19 +418,32 @@ export function App() {
     if (tab === "settings" && mobile) {
       return (
         <PhoneSettings
-          name={settings.displayName}
+          settings={settings}
+          usagePercent={freeQuotaPercent()}
+          onClose={() => {
+            location.hash = "#/home";
+          }}
+          onToggle={(key) => {
+            setSettings((s) => {
+              const next = { ...s, [key]: !s[key] };
+              if (key === "haptics" && next.haptics) navigator.vibrate?.(12);
+              if (key === "notificationsOn" && next.notificationsOn) void ensureNotifyPermission();
+              if (key === "appLock") setLocked(false);
+              return next;
+            });
+          }}
           onOpen={(id) => {
             if (id === "plugins") location.hash = "#/plugins";
             else if (id === "vault") {
               setSettingsTab("Vault");
               setSettingsOpen(true);
-            } else if (id === "permissions" || id === "autoreview" || id === "rules") {
+            } else if (id === "permissions") {
               setSettingsTab("Permissions");
               setSettingsOpen(true);
             } else if (id === "usage") {
               setSettingsTab("Usage");
               setSettingsOpen(true);
-            } else if (id === "computer") {
+            } else if (id === "computer" || id === "timezone" || id === "memory" || id === "texting" || id === "keys") {
               setSettingsTab("Bot");
               setSettingsOpen(true);
             } else if (id === "account" || id === "devices") {
@@ -394,12 +452,7 @@ export function App() {
             } else if (id === "appearance" || id === "language") {
               setSettingsTab("General");
               setSettingsOpen(true);
-            } else if (id === "timezone" || id === "memory") {
-              setSettingsTab("Bot");
-              setSettingsOpen(true);
-            } else if (id === "notifications") location.hash = "#/overlay-setup";
-            else if (id === "help") alert("Open the Saathi README for setup, Windows install, and sync.");
-            else if (id === "legal") alert("Saathi keeps keys in this device. Encrypted sync files can live in your GitHub repository.");
+            }
           }}
         />
       );
@@ -431,18 +484,21 @@ export function App() {
       );
     }
     if (tab === "activity") return <ActivityView settings={settings} />;
+    if (tab === "point-chat") return <PointChat settings={settings} onClose={() => { location.hash = "#/chat"; }} />;
     if (tab === "about") return <AboutMeView settings={settings} />;
     if (tab === "plugins" || tab === "connectors") return <PluginsPage settings={settings} onChange={setSettings} />;
     return (
       <ChatView
         settings={settings}
         bot={activeBot}
+        bots={bots}
         onSettings={setSettings}
         draftPrompt={draft}
         onDraftConsumed={() => setDraft("")}
         libraryAttach={attach}
         onLibraryConsumed={() => setAttach(null)}
         onOpenDetails={() => (mobile ? (location.hash = "#/profile") : setDetailsOpen(true))}
+        onOpenHistory={() => setHistoryOpen(true)}
         selectedChatId={activeChatId}
         onChatId={setActiveChatId}
       />
@@ -462,12 +518,27 @@ export function App() {
     }
   }
 
+  if (tab === "android-characters") {
+    document.documentElement.classList.add("android-characters");
+    return (
+      <MascotLayer
+        enabled={settings.helpersEnabled}
+        count={settings.helperCount}
+        activeId={settings.activeHelper}
+        lite={settings.lite2d}
+        onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
+        onAction={onAction}
+      />
+    );
+  }
+
   if (tab === "desktop-overlay") {
     return (
       <DesktopOverlay
         enabled={settings.helpersEnabled}
         count={settings.helperCount}
         activeId={settings.activeHelper}
+        lite={settings.lite2d}
         onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
         onAction={(helper, action) => {
           setSettings((s) => ({ ...s, activeHelper: helper.id }));
@@ -497,8 +568,22 @@ export function App() {
     );
   }
 
+  if (locked && settings.appLock) {
+    return (
+      <div className="app lock-screen">
+        <strong>Saathi is locked</strong>
+        <p className="muted">Approve with your fingerprint, face, or screen lock.</p>
+        <button className="primary" onClick={() => {
+          void unlockApp().then((ok) => {
+            if (ok) setLocked(false);
+          });
+        }}>Unlock</button>
+      </div>
+    );
+  }
+
   return (
-    <div className={`app shell ${compact ? "compact" : ""} ${detailsOpen ? "with-details" : ""}`}>
+    <div className={`app shell ${compact ? "compact" : ""} ${detailsOpen ? "with-details" : ""}`} style={{ ["--sidebar-w" as string]: `${sidebarWidth}px`, ["--details-w" as string]: `${detailsWidth}px` }}>
       <aside className={`sidebar gb-sidebar ${historyOpen ? "open" : ""}`}>
         {mobile && (
           <button className="icon-btn sidebar-close" onClick={() => setHistoryOpen(false)} aria-label="Close chat history">Close</button>
@@ -507,22 +592,32 @@ export function App() {
           <Logo name={settings.botName} avatar={settings.botAvatar} size={32} />
           {!compact && <div className="brand">{settings.botName || "Saathi"}</div>}
           <button className="icon-btn" onClick={addBot} aria-label="New Bot">+</button>
+          <button className="icon-btn" onClick={addGroup} aria-label="New group chat">⧉</button>
         </div>
         <input className="gb-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" />
-        <nav className="gb-bots">
+        <nav
+          className="gb-bots"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => {
+            if (dragBot) commitBots(patchBot(bots, dragBot, { hidden: false }));
+            setDragBot("");
+          }}
+        >
           {visibleBots(bots)
             .filter((bot) => !query || bot.name.toLowerCase().includes(query.toLowerCase()))
             .map((bot) => (
               <button
                 key={bot.id}
                 className={`gb-bot ${bot.id === activeBot.id && tab === "chat" ? "on" : ""}`}
+                draggable
+                onDragStart={() => setDragBot(bot.id)}
                 onClick={() => openBot(bot)}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setBotMenu({ bot, x: e.clientX, y: e.clientY });
                 }}
               >
-                <Logo name={bot.name} avatar={bot.avatar || (bot.main ? settings.botAvatar : "")} size={28} />
+                <BotFace name={bot.name} avatar={bot.avatar || (bot.main ? settings.botAvatar : "")} characterId={bot.characterId} size={28} lite={settings.lite2d} mood={bot.id === activeBot.id ? "idle" : "idle"} />
                 {!compact && (
                   <span>
                     <strong>{bot.pinned ? "📌 " : ""}{bot.name}{bot.unread ? " •" : ""}</strong>
@@ -547,16 +642,41 @@ export function App() {
             onDelete={(id) => void deleteChat(id)}
           />
         )}
-        {hiddenBots(bots).length > 0 && (
-          <div className="gb-hidden">
-            <p className="muted">Hidden Bots</p>
-            {hiddenBots(bots).map((bot) => (
-              <button key={bot.id} onClick={() => commitBots(patchBot(bots, bot.id, { hidden: false }))}>
-                {bot.name} · Unhide
-              </button>
-            ))}
-          </div>
-        )}
+        <div
+          className="gb-hidden"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => {
+            if (dragBot) commitBots(patchBot(bots, dragBot, { hidden: true }));
+            setDragBot("");
+          }}
+        >
+          <p className="muted">Hidden Bots</p>
+          {hiddenBots(bots).map((bot) => (
+            <button
+              key={bot.id}
+              draggable
+              onDragStart={() => setDragBot(bot.id)}
+              onClick={() => commitBots(patchBot(bots, bot.id, { hidden: false }))}
+            >
+              {bot.name} · Unhide
+            </button>
+          ))}
+        </div>
+        <div
+          className="pane-resizer sidebar-resizer"
+          onDoubleClick={() => setSidebarWidth(260)}
+          onPointerDown={(e) => {
+            const start = e.clientX;
+            const base = sidebarWidth;
+            const move = (ev: PointerEvent) => setSidebarWidth(Math.min(420, Math.max(180, base + ev.clientX - start)));
+            const up = () => {
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", up);
+            };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", up);
+          }}
+        />
         <button className="gb-connect" onClick={() => { location.hash = "#/plugins"; }}>Connect apps</button>
         {installEvent && (
           <button className="primary" onClick={async () => { await installEvent.prompt(); setInstallEvent(null); }}>
@@ -576,28 +696,37 @@ export function App() {
               <div className="gb-more">
                 <button onClick={() => alert("Saathi 1.0.0")}>Changelog</button>
                 <button onClick={() => alert("See the README for setup, Windows install, and sync.")}>Help center</button>
-                <button onClick={() => alert("Ctrl+, Settings · Ctrl+N New Bot · Ctrl+K Jump · Ctrl+Alt+B Details · Ctrl+B compact sidebar")}>Keyboard shortcuts</button>
+                <button onClick={() => alert("Ctrl+, Settings · Ctrl+N New Bot · Ctrl+Shift+N New group · Alt+Space Point and Chat · Ctrl+K Jump · Ctrl+Alt+B Details · Ctrl+B compact sidebar")}>Keyboard shortcuts</button>
                 <button onClick={() => alert("Send feedback from your GitHub repository issues if you keep one.")}>Send feedback</button>
-                <button onClick={() => alert("Saathi is a personal companion. Helpers: Nova, Mailo, Tika, Scout, Bolt, Pixel.")}>About</button>
+                <button onClick={() => alert("Saathi is a personal companion. Helpers: Nova the robot, Bolt the lion, Mailo the dog, Tika the cat, and Scout the bird.")}>About</button>
               </div>
             )}
             <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Add account</button>
-            <button onClick={() => {
-              if (!confirm("Sign out of this device?")) return;
-              saveAccount({ ...loadAccount(), signedIn: false, localOnly: false });
-              setSettings((s) => ({ ...s, githubToken: "" }));
-              setAccountOpen(false);
-              setSignedGate(true);
-            }}>Sign out</button>
+            <button onClick={() => { setAccountOpen(false); setSignOutOpen(true); }}>Sign out</button>
           </div>
         )}
       </aside>
-      <div className="shell-main">
+      <div className={`shell-main ${tab === "chat" || tab === "settings" || tab === "profile" ? "immersive" : ""}`}>
+        {!(mobile && (tab === "chat" || tab === "settings" || tab === "profile")) && (
         <header className="topbar only-mobile">
-          <button onClick={() => setHistoryOpen(true)} aria-label="Chat history">☰</button>
-          <button onClick={() => { location.hash = tab === "chat" ? "#/home" : "#/chat"; }}>{tab === "home" ? settings.botName : "Back"}</button>
-          <button onClick={() => { location.hash = "#/settings"; }}>Settings</button>
+          <button className="icon-btn" onClick={() => setHistoryOpen(true)} aria-label="Chat history">☰</button>
+          <button className="topbar-title" onClick={() => { location.hash = tab === "chat" ? "#/profile" : tab === "home" ? "#/settings" : "#/chat"; }}>
+            {tab === "home" ? settings.botName : tab === "chat" ? activeBot.name : "Back"}
+          </button>
+          {tab === "chat" ? (
+            <button className="icon-btn" onClick={() => setChatMore((v) => !v)} aria-label="More">More</button>
+          ) : (
+            <button className="icon-btn" onClick={() => { location.hash = "#/settings"; }}>Settings</button>
+          )}
         </header>
+        )}
+        {chatMore && mobile && tab === "chat" && (
+          <div className="gb-account-menu phone-more" onClick={() => setChatMore(false)}>
+            <button onClick={() => { location.hash = "#/profile"; setChatMore(false); }}>View profile</button>
+            <button onClick={() => { setHistoryOpen(true); setChatMore(false); }}>Chat history</button>
+            <button onClick={() => { location.hash = "#/settings"; setChatMore(false); }}>Settings</button>
+          </div>
+        )}
         <main>{page}</main>
       </div>
       {historyOpen && mobile && (
@@ -609,6 +738,36 @@ export function App() {
           bot={activeBot}
           onBot={(next) => commitBots(bots.map((bot) => (bot.id === next.id ? next : bot)))}
           onClose={() => setDetailsOpen(false)}
+          onDuplicate={(bot) => {
+            commitBots([...bots, bot]);
+            setDetailsOpen(false);
+          }}
+          onHide={() => {
+            commitBots(patchBot(bots, activeBot.id, { hidden: true }));
+            setDetailsOpen(false);
+          }}
+          onDelete={() => {
+            if (activeBot.main) return;
+            commitBots(bots.filter((bot) => bot.id !== activeBot.id));
+            setDetailsOpen(false);
+          }}
+        />
+      )}
+      {detailsOpen && !mobile && (
+        <div
+          className="pane-resizer details-resizer"
+          onDoubleClick={() => setDetailsWidth(340)}
+          onPointerDown={(e) => {
+            const start = e.clientX;
+            const base = detailsWidth;
+            const move = (ev: PointerEvent) => setDetailsWidth(Math.min(520, Math.max(260, base - (ev.clientX - start))));
+            const up = () => {
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", up);
+            };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", up);
+          }}
         />
       )}
       {settingsOpen && (
@@ -635,6 +794,23 @@ export function App() {
           </div>
         </div>
       )}
+      {signOutOpen && (
+        <div className="gb-dialog-backdrop" onClick={() => setSignOutOpen(false)}>
+          <div className="card confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <strong>Sign out?</strong>
+            <p className="muted">This device will stop syncing until you sign in again.</p>
+            <div className="row-actions">
+              <button onClick={() => setSignOutOpen(false)}>Cancel</button>
+              <button className="primary" onClick={() => {
+                saveAccount({ ...loadAccount(), signedIn: false, localOnly: false });
+                setSettings((s) => ({ ...s, githubToken: "" }));
+                setSignOutOpen(false);
+                setSignedGate(true);
+              }}>Sign out</button>
+            </div>
+          </div>
+        </div>
+      )}
       {jump && (
         <div className="gb-dialog-backdrop" onClick={() => setJump(false)}>
           <div className="card" onClick={(e) => e.stopPropagation()}>
@@ -645,11 +821,12 @@ export function App() {
           </div>
         </div>
       )}
-      {!settingsOpen && !detailsOpen && !isDesktopApp() && (
+      {!settingsOpen && !detailsOpen && tab !== "settings" && tab !== "profile" && !isDesktopApp() && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}
           activeId={settings.activeHelper}
+          lite={settings.lite2d}
           onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
           onAction={onAction}
         />
@@ -659,6 +836,7 @@ export function App() {
           enabled={settings.helpersEnabled}
           count={settings.helperCount}
           activeId={settings.activeHelper}
+          lite={settings.lite2d}
           onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
           onAction={onAction}
         />
@@ -669,4 +847,22 @@ export function App() {
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
+}
+
+async function unlockApp(): Promise<boolean> {
+  try {
+    if (window.PublicKeyCredential && navigator.credentials?.get) {
+      await navigator.credentials.get({
+        publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          timeout: 60000,
+          userVerification: "required",
+        },
+      });
+      return true;
+    }
+  } catch {
+    /* fall through to a local confirm when no passkey is registered yet */
+  }
+  return confirm("Unlock Saathi on this device?");
 }

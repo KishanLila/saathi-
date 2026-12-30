@@ -26,6 +26,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
@@ -58,6 +59,8 @@ public class OverlayService extends Service {
     private WindowManager windowManager;
     private TextView bubble;
     private View panel;
+    private WebView characterStage;
+    private WindowManager.LayoutParams stageParams;
     private boolean screenOn = true;
     private String lastResultId = "";
     private String lastParcelStamp = "";
@@ -91,10 +94,12 @@ public class OverlayService extends Service {
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                 screenOn = false;
                 handler.removeCallbacks(animator);
+                if (characterStage != null) characterStage.onPause();
             } else if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                 screenOn = true;
                 handler.removeCallbacks(animator);
                 handler.post(animator);
+                if (characterStage != null) characterStage.onResume();
             }
         }
     };
@@ -160,6 +165,7 @@ public class OverlayService extends Service {
             }
         }
         walkers.clear();
+        removeCharacterStage();
         removePanel();
         if (bubble != null) {
             try {
@@ -171,6 +177,65 @@ public class OverlayService extends Service {
         super.onDestroy();
     }
 
+    private boolean liteCharacters() {
+        String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
+        if (json == null || json.isEmpty()) return false;
+        try {
+            return new JSONObject(json).optBoolean("lite2d", false);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void removeCharacterStage() {
+        if (characterStage == null) return;
+        try {
+            windowManager.removeView(characterStage);
+        } catch (Exception ignored) {
+        }
+        characterStage.destroy();
+        characterStage = null;
+        stageParams = null;
+    }
+
+    private void showCharacterStage() {
+        removeCharacterStage();
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        WebView web = new WebView(this);
+        web.setBackgroundColor(0x00000000);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
+        web.addJavascriptInterface(new StageBridge(), "SaathiOverlay");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return loader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
+                if (json != null && !json.isEmpty() && !url.contains("lumen=1")) {
+                    view.evaluateJavascript("localStorage.setItem('lumen.settings.v1'," + JSONObject.quote(json) + ");", value ->
+                        view.loadUrl("https://appassets.androidplatform.net/assets/public/index.html?lumen=1#/android-characters")
+                    );
+                }
+            }
+        });
+        web.loadUrl("https://appassets.androidplatform.net/assets/public/index.html#/android-characters");
+        stageParams = overlayParams(metrics.widthPixels, Math.round(168 * metrics.density));
+        stageParams.gravity = Gravity.BOTTOM | Gravity.START;
+        stageParams.x = 0;
+        stageParams.y = 0;
+        windowManager.addView(web, stageParams);
+        characterStage = web;
+    }
+
     private void rebuildWalkers() {
         for (Walker walker : walkers) {
             try {
@@ -179,11 +244,20 @@ public class OverlayService extends Service {
             }
         }
         walkers.clear();
+        removeCharacterStage();
+        if (!liteCharacters()) {
+            try {
+                showCharacterStage();
+                return;
+            } catch (Exception ignored) {
+                removeCharacterStage();
+            }
+        }
         SharedPreferences prefs = getSharedPreferences(PREFS, 0);
-        int count = Math.max(1, Math.min(6, prefs.getInt("helperCount", 6)));
-        String[] ids = { "nova", "mailo", "tika", "scout", "bolt", "pixel" };
-        int[] colors = { 0xFFE8B86D, 0xFF7EB6FF, 0xFFF0A0C0, 0xFF7DDBB0, 0xFFF0C14A, 0xFFC4A1FF };
-        int[] accents = { 0xFFFFF1D2, 0xFFE5F1FF, 0xFFFFE6F0, 0xFFE5FFF4, 0xFFFFF4CC, 0xFFF3EBFF };
+        int count = Math.max(1, Math.min(5, prefs.getInt("helperCount", 5)));
+        String[] ids = { "nova", "bolt", "mailo", "tika", "scout" };
+        int[] colors = { 0xFFE8B86D, 0xFFF0C14A, 0xFF7EB6FF, 0xFFF0A0C0, 0xFF7DDBB0 };
+        int[] accents = { 0xFFFFF1D2, 0xFFFFF4CC, 0xFFE5F1FF, 0xFFFFE6F0, 0xFFE5FFF4 };
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         for (int i = 0; i < count; i++) {
             HelperView view = new HelperView(this);
@@ -337,6 +411,7 @@ public class OverlayService extends Service {
                 String id = top.optString("id");
                 if (!id.equals(lastResultId)) {
                     if (!lastResultId.isEmpty()) showBubble(top.optString("title"), top.optString("body"));
+            notifyCharacters(top.optString("title"));
                     lastResultId = id;
                 }
             }
@@ -352,6 +427,7 @@ public class OverlayService extends Service {
             if (!lastParcelStamp.isEmpty() && !stamp.toString().equals(lastParcelStamp) && list != null && list.length() > 0) {
                 JSONObject first = list.getJSONObject(0);
                 showBubble("Parcel " + first.optString("trackingNumber"), first.optString("statusText"));
+                notifyCharacters("Parcel " + first.optString("trackingNumber"));
             }
             lastParcelStamp = stamp.toString();
             String challenges = githubFile(owner, repo, branch, token, "routines/challenges.json");
@@ -461,6 +537,29 @@ public class OverlayService extends Service {
                 dir = -1;
             }
             view.setScaleX(dir);
+        }
+    }
+
+    private void notifyCharacters(String title) {
+        if (characterStage == null || title == null) return;
+        String script = "window.dispatchEvent(new CustomEvent('saathi-overlay-event',{detail:" + JSONObject.quote(title) + "}));";
+        handler.post(() -> {
+            if (characterStage != null) characterStage.evaluateJavascript(script, null);
+        });
+    }
+
+    private class StageBridge {
+        @JavascriptInterface
+        public void setMenuOpen(boolean open) {
+            handler.post(() -> {
+                if (characterStage == null || stageParams == null) return;
+                DisplayMetrics metrics = getResources().getDisplayMetrics();
+                stageParams.height = Math.round((open ? 460 : 168) * metrics.density);
+                try {
+                    windowManager.updateViewLayout(characterStage, stageParams);
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 

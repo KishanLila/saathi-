@@ -1,34 +1,37 @@
 import type { SaathiBot } from "../lib/bots";
-import { Logo } from "./Logo";
-
-const ROWS = ["Routines", "Library", "Computer", "Members", "Instructions", "Notifications", "Edit", "Skills"] as const;
+import type { AppSettings } from "../types";
+import { BotProfile } from "./BotProfile";
 
 export function PhoneBotProfile({
   bot,
+  settings,
   onBack,
+  onBot,
+  onDuplicate,
+  onHide,
+  onDelete,
   onOpen,
-  onEdit,
 }: {
   bot: SaathiBot;
+  settings: AppSettings;
   onBack: () => void;
-  onOpen: (row: (typeof ROWS)[number]) => void;
-  onEdit: () => void;
+  onBot: (next: SaathiBot) => void;
+  onDuplicate: (bot: SaathiBot) => void;
+  onHide: () => void;
+  onDelete: () => void;
+  onOpen: (row: string) => void;
 }) {
   return (
-    <div className="page">
-      <button onClick={onBack}>Back</button>
-      <div className="brand-row">
-        <Logo name={bot.name} avatar={bot.avatar} size={56} />
-        <div>
-          <h1>{bot.name}</h1>
-          <p className="muted">{bot.description}</p>
-        </div>
-      </div>
-      {ROWS.map((row) => (
-        <button key={row} className="phone-settings-row" onClick={() => (row === "Edit" ? onEdit() : onOpen(row))}>
-          {row}
-        </button>
-      ))}
-    </div>
+    <BotProfile
+      bot={bot}
+      settings={settings}
+      phone
+      onBack={onBack}
+      onBot={onBot}
+      onDuplicate={onDuplicate}
+      onHide={onHide}
+      onDelete={onDelete}
+      onOpen={onOpen}
+    />
   );
 }

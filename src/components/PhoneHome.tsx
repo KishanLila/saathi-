@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { hiddenBots, visibleBots, type SaathiBot } from "../lib/bots";
-import { Logo } from "./Logo";
+import { BotFace } from "../mascots/Avatar";
 
 export function PhoneHome({
   bots,
@@ -8,6 +8,7 @@ export function PhoneHome({
   onQuery,
   onOpen,
   onNew,
+  onGroup,
   onPatch,
   onDelete,
 }: {
@@ -16,11 +17,14 @@ export function PhoneHome({
   onQuery: (value: string) => void;
   onOpen: (bot: SaathiBot) => void;
   onNew: () => void;
+  onGroup: () => void;
   onPatch: (id: string, partial: Partial<SaathiBot>) => void;
   onDelete: (id: string) => void;
 }) {
   const [menu, setMenu] = useState<SaathiBot | null>(null);
+  const [more, setMore] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
+  const [plus, setPlus] = useState(false);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return visibleBots(bots).filter((bot) => !q || `${bot.name} ${bot.description}`.toLowerCase().includes(q));
@@ -30,31 +34,38 @@ export function PhoneHome({
   return (
     <div className="phone-home">
       <header className="phone-home-head">
-        <span />
-        <button className="primary" onClick={onNew}>New Bot</button>
+        <strong>Chats</strong>
+        <button className="icon-btn plus-btn" onClick={() => setPlus((v) => !v)} aria-label="New Bot">+</button>
       </header>
+      {plus && (
+        <div className="settings-card">
+          <button className="settings-row" onClick={() => { setPlus(false); onNew(); }}>New Bot</button>
+          <button className="settings-row" onClick={() => { setPlus(false); onGroup(); }}>New Group Chat</button>
+        </div>
+      )}
       <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search" />
-      <div className="phone-chat-list">
+      <div className="phone-chat-list settings-card">
         {shown.map((bot) => (
           <button
             key={bot.id}
-            className="phone-chat"
+            className="phone-chat settings-row"
             onClick={() => onOpen(bot)}
             onContextMenu={(e) => {
               e.preventDefault();
+              setMore(false);
               setMenu(bot);
             }}
           >
-            <Logo name={bot.name} avatar={bot.avatar} size={40} />
+            <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={40} />
             <span>
-              <strong>{bot.pinned ? "📌 " : ""}{bot.name}</strong>
+              <strong>{bot.pinned ? "📌 " : ""}{bot.name}{bot.unread ? " •" : ""}</strong>
               <em>{bot.description}</em>
             </span>
           </button>
         ))}
       </div>
       {hidden.length > 0 && (
-        <button onClick={() => setShowHidden((v) => !v)}>Hidden chats</button>
+        <button className="phone-settings-row" onClick={() => setShowHidden((v) => !v)}>Hidden chats</button>
       )}
       {showHidden && hidden.map((bot) => (
         <div key={bot.id} className="watch-row">
@@ -63,16 +74,21 @@ export function PhoneHome({
         </div>
       ))}
       {menu && (
-        <div className="gb-menu" onClick={() => setMenu(null)}>
-          <div className="card" onClick={(e) => e.stopPropagation()}>
+        <div className="gb-dialog-backdrop" onClick={() => setMenu(null)}>
+          <div className="card menu-sheet" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => { onPatch(menu.id, { pinned: !menu.pinned }); setMenu(null); }}>{menu.pinned ? "Unpin" : "Pin"}</button>
             <button onClick={() => { onPatch(menu.id, { hidden: true }); setMenu(null); }}>Hide</button>
             <button onClick={() => {
-              const name = prompt("Rename bot", menu.name);
+              const name = prompt("Rename", menu.name);
               if (name) onPatch(menu.id, { name });
               setMenu(null);
             }}>Rename</button>
-            {!menu.main && <button onClick={() => { onDelete(menu.id); setMenu(null); }}>Delete</button>}
+            {!menu.main && (
+              <>
+                <button onClick={() => setMore((v) => !v)}>More</button>
+                {more && <button className="danger" onClick={() => { onDelete(menu.id); setMenu(null); }}>Delete</button>}
+              </>
+            )}
           </div>
         </div>
       )}

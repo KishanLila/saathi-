@@ -40,15 +40,21 @@ export function PluginsPage({ settings, onChange }: { settings: AppSettings; onC
 
   return (
     <div className="page">
-      <h1>Plugins</h1>
-      <p className="muted">Connect apps and services this bot can use.</p>
-      <button className="primary" onClick={() => setManage(true)}>Your plugins · {connected} connected</button>
+      <h1>Connect apps</h1>
+      <p className="muted">Search plugins and skills this bot can use.</p>
+      <button className="plugin-manage" onClick={() => setManage(true)}>
+        <strong>Your plugins</strong>
+        <span className="muted">{connected} connected</span>
+      </button>
       <p className="muted">Manage plugins and skills</p>
       <ConnectorsView settings={settings} onChange={onChange} />
       <h2>Saathi tools</h2>
-      <div className="more-grid">
+      <div className="settings-card">
         {FEATURES.map(([hash, label]) => (
-          <a key={hash} className="card more-link" href={hash}>{label}</a>
+          <a key={hash} className="settings-row" href={hash}>
+            <span>{label}</span>
+            <span className="chevron">›</span>
+          </a>
         ))}
       </div>
     </div>

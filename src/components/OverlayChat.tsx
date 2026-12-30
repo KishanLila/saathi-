@@ -6,6 +6,7 @@ import { getSpeechRecognition, speakText, speechSupported, transcribeFallback, r
 import { helperById } from "../mascots/cast";
 import { Avatar } from "../mascots/Avatar";
 import { runChat } from "../providers";
+import { captureScreen, isNativeApp } from "../lib/native";
 import type { AppSettings, ChatMessage } from "../types";
 import { Markdown } from "./Markdown";
 
@@ -15,6 +16,7 @@ export function OverlayChat({ settings }: { settings: AppSettings }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const [shot, setShot] = useState("");
 
   async function ask(text: string) {
     const prompt = text.trim();
@@ -23,7 +25,7 @@ export function OverlayChat({ settings }: { settings: AppSettings }) {
     setReply("");
     const detected = detectLanguage(prompt);
     rememberDetected(detected);
-    const messages: ChatMessage[] = [{ id: "u1", role: "user", content: prompt, createdAt: Date.now() }];
+    const messages: ChatMessage[] = [{ id: "u1", role: "user", content: shot ? `From Android screen. ${prompt}` : prompt, createdAt: Date.now(), images: shot ? [{ mimeType: "image/png", dataUrl: shot, name: "screen.png" }] : undefined }];
     try {
       const result = await runChat({
         settings,
@@ -78,7 +80,7 @@ export function OverlayChat({ settings }: { settings: AppSettings }) {
   return (
     <div className="overlay-chat">
       <header className="overlay-chat-head">
-        <Avatar helper={helper} size={36} />
+        <Avatar helper={helper} size={36} lite={settings.lite2d} />
         <strong>{helper.name}</strong>
         <a href="#/chat">{t(settings.uiLang, "openApp")}</a>
       </header>
@@ -94,6 +96,13 @@ export function OverlayChat({ settings }: { settings: AppSettings }) {
         <button type="button" onClick={() => void mic()}>
           {listening ? t(settings.uiLang, "listening") : t(settings.uiLang, "mic")}
         </button>
+        <button type="button" onClick={() => {
+          if (!isNativeApp()) {
+            location.hash = "#/point-chat";
+            return;
+          }
+          void captureScreen().then(setShot).catch((err) => setReply(err instanceof Error ? err.message : String(err)));
+        }}>Screen</button>
         <button className="primary" type="submit" disabled={busy}>
           {busy ? t(settings.uiLang, "thinking") : t(settings.uiLang, "send")}
         </button>

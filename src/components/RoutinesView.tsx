@@ -191,6 +191,10 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
   const [kind, setKind] = useState<"daily" | "interval" | "weekly">("daily");
   const [time, setTime] = useState("08:00");
   const [hours, setHours] = useState(6);
+  const [trigger, setTrigger] = useState<Routine["trigger"]>("schedule");
+  const [pageUrl, setPageUrl] = useState("");
+  const [emailFrom, setEmailFrom] = useState("");
+  const [githubRepo, setGithubRepo] = useState("");
 
   async function refresh() {
     if (!settings.githubOwner || !settings.githubRepo) {
@@ -232,10 +236,22 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
   }
 
   async function addRoutine() {
+    const owned = file.routines.filter((routine) => (routine.botId || settings.activeBotId) === settings.activeBotId);
+    if (owned.length >= 50) {
+      setStatus("This bot already has 50 routines.");
+      return;
+    }
     const routine = blankRoutine({
       name,
       prompt,
       schedule: kind === "interval" ? { type: "interval", everyHours: hours } : kind === "weekly" ? { type: "weekly", weekday: 1, time } : { type: "daily", time },
+      botId: settings.activeBotId,
+      trigger: trigger || "schedule",
+      pageUrl,
+      emailFrom,
+      githubRepo,
+      webhookKey: trigger === "webhook" ? uid("hook") : undefined,
+      runs: [],
     });
     await saveAll({ ...file, routines: [routine, ...file.routines] });
     setStatus("Saved to the repo.");
@@ -270,7 +286,10 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
   }
 
   async function runNow(routine: Routine) {
-    if (routine.kind === "mail") {
+    const run = { at: new Date().toISOString(), status: "running" as const, detail: "Test started" };
+    const nextRuns = [run, ...(routine.runs || [])].slice(0, 20);
+    await saveAll({ ...file, routines: file.routines.map((row) => (row.id === routine.id ? { ...row, runs: nextRuns } : row)) });
+    if (routine.kind === "mail" || routine.trigger === "email") {
       await dispatchWorkflow(settings, "mail.yml", { force: "1" });
     } else {
       await dispatchWorkflow(settings, "worker.yml", { force_parcels: routine.kind === "parcels" ? "1" : "0" });
@@ -337,15 +356,27 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
         <h2>New routine</h2>
         <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Prompt<textarea rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} /></label>
-        <label>Schedule
+        <label>When to run
+          <select value={trigger} onChange={(e) => setTrigger(e.target.value as Routine["trigger"])}>
+            <option value="schedule">Schedule</option>
+            <option value="email">Email to the bot</option>
+            <option value="webhook">Webhook</option>
+            <option value="github">GitHub</option>
+            <option value="page">Page monitor</option>
+          </select>
+        </label>
+        {trigger === "page" && <label>Page URL<input value={pageUrl} onChange={(e) => setPageUrl(e.target.value)} placeholder="https://" /></label>}
+        {trigger === "email" && <label>Allowed sender<input value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} placeholder="name@example.com" /></label>}
+        {trigger === "github" && <label>GitHub repository<input value={githubRepo} onChange={(e) => setGithubRepo(e.target.value)} placeholder="owner/repo" /></label>}
+        {trigger === "schedule" && <label>Schedule
           <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             <option value="daily">Daily at a time</option>
             <option value="interval">Every N hours</option>
             <option value="weekly">Weekly on Monday</option>
           </select>
-        </label>
-        {kind !== "interval" && <label>Time (IST)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>}
-        {kind === "interval" && <label>Every N hours<input type="number" min={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>}
+        </label>}
+        {trigger === "schedule" && kind !== "interval" && <label>Time (IST)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>}
+        {trigger === "schedule" && kind === "interval" && <label>Every N hours<input type="number" min={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>}
         <button className="primary" onClick={() => void addRoutine()}>Save routine</button>
       </section>
 
@@ -356,8 +387,9 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
             <div className="skill-head">
               <div>
                 <strong>{routine.name}</strong>
-                <p className="muted">{routine.kind || "prompt"} · next {nextRunLabel(routine.schedule, last?.lastRunAt, routine.enabled)}</p>
+                <p className="muted">{routine.enabled ? (routine.trigger || "schedule") : "Paused"} · next {nextRunLabel(routine.schedule, last?.lastRunAt, routine.enabled)}</p>
                 <p className="muted">Last run {formatIst(last?.lastRunAt)} · {last?.status || "not run yet"}</p>
+                {routine.trigger === "webhook" && <p className="muted">Webhook key {routine.webhookKey}</p>}
               </div>
               <label className="check">
                 <input
@@ -365,18 +397,24 @@ export function RoutinesView({ settings }: { settings: AppSettings }) {
                   checked={routine.enabled}
                   onChange={() => void saveAll({ ...file, routines: file.routines.map((r) => (r.id === routine.id ? { ...r, enabled: !r.enabled } : r)) })}
                 />
-                On
+                {routine.enabled ? "Pause" : "Resume"}
               </label>
             </div>
             <p>{routine.prompt}</p>
             <div className="row-actions">
               <button onClick={() => setEditing(routine)}>Edit</button>
-              <button onClick={() => void runNow(routine).catch((e) => setStatus(String(e.message || e)))}>Run now</button>
-              <button onClick={() => void saveAll({ ...file, routines: file.routines.filter((r) => r.id !== routine.id) })}>Delete</button>
+              <button onClick={() => void runNow(routine).catch((e) => setStatus(String(e.message || e)))}>Test</button>
+              <button onClick={() => {
+                if (!confirm("Delete this routine? This cannot be undone.")) return;
+                void saveAll({ ...file, routines: file.routines.filter((r) => r.id !== routine.id) });
+              }}>Delete routine</button>
             </div>
             <details>
               <summary>Run history</summary>
-              {history.filter((item) => item.title === routine.name || item.body.includes(routine.name)).slice(0, 6).map((item) => (
+              {(routine.runs || []).slice(0, 20).map((run) => (
+                <p key={run.at} className="muted">{formatIst(run.at)} · {run.status} · {run.detail || routine.name}</p>
+              ))}
+              {history.filter((item) => item.title === routine.name || item.body.includes(routine.name)).slice(0, 20).map((item) => (
                 <p key={item.id} className="muted">{formatIst(item.createdAt)} · {item.status} · {item.title}</p>
               ))}
             </details>

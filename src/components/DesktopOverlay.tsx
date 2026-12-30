@@ -7,12 +7,14 @@ export function DesktopOverlay({
   enabled,
   count,
   activeId,
+  lite,
   onPick,
   onAction,
 }: {
   enabled: boolean;
   count: number;
   activeId: string;
+  lite?: boolean;
   onPick: (id: string) => void;
   onAction: (helper: Helper, action: HelperAction) => void;
 }) {
@@ -32,6 +34,6 @@ export function DesktopOverlay({
   }, []);
 
   return (
-    <MascotLayer enabled={enabled} count={count} activeId={activeId} onPick={onPick} onAction={onAction} />
+    <MascotLayer enabled={enabled} count={count} activeId={activeId} lite={lite} onPick={onPick} onAction={onAction} />
   );
 }

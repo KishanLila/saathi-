@@ -184,7 +184,7 @@ public class LumenOverlayPlugin extends Plugin {
 
     private void save(PluginCall call) {
         SharedPreferences.Editor edit = prefs().edit();
-        edit.putInt("helperCount", call.getInt("helperCount", 6));
+        edit.putInt("helperCount", call.getInt("helperCount", 5));
         edit.putString("activeHelper", call.getString("activeHelper", "nova"));
         edit.putString("githubOwner", call.getString("githubOwner", ""));
         edit.putString("githubRepo", call.getString("githubRepo", ""));

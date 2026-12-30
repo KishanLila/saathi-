@@ -20,6 +20,11 @@ export function recordApiCall(provider: string): void {
   localStorage.setItem(KEY, JSON.stringify(state));
 }
 
+export function freeQuotaPercent(usage = loadUsage()): number {
+  const calls = Object.values(usage.calls).reduce((sum, count) => sum + count, 0);
+  return Math.min(100, Math.round((calls / 1000) * 100));
+}
+
 export function actionsMinutes(runs: { created_at: string; updated_at?: string; run_started_at?: string }[]): number {
   const ms = runs.reduce((sum, run) => {
     const start = new Date(run.run_started_at || run.created_at).getTime();

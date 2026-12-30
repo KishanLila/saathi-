@@ -26,6 +26,7 @@ function timeToMinutes(hhmm) {
 
 export function isRoutineDue(routine, lastRunAt, now = new Date()) {
   if (!routine?.enabled) return false;
+  if (routine.trigger && routine.trigger !== "schedule") return false;
   const schedule = routine.schedule || {};
   const ist = istParts(now);
   if (schedule.type === "interval") {

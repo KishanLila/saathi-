@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Saathi desktop permissions",
-  "windows": ["main", "overlay"],
+  "windows": ["main", "overlay", "point"],
   "permissions": [
     "core:default",
     "notification:default",

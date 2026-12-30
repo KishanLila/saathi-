@@ -20,10 +20,11 @@ export function MoreView({ settings }: { settings: AppSettings }) {
     <div className="page">
       <h1>{t(settings.uiLang, "more")}</h1>
       <p className="muted">Turn any of these off in Connectors. Each one can also be used from chat.</p>
-      <div className="more-grid">
+      <div className="settings-card">
         {LINKS.filter((link) => settings.connectors[link.flag] || (link.flag === "markets" && settings.connectors.deriv)).map((link) => (
-          <a key={link.hash} className="card more-link" href={link.hash}>
-            {t(settings.uiLang, link.key)}
+          <a key={link.hash} className="settings-row" href={link.hash}>
+            <span>{t(settings.uiLang, link.key)}</span>
+            <span className="chevron">›</span>
           </a>
         ))}
       </div>

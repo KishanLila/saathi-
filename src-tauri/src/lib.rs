@@ -49,6 +49,20 @@ fn set_click_through(app: AppHandle, ignore: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn open_point_chat(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("point") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "point", WebviewUrl::App("index.html#/point-chat".into()))
+        .title("Point and Chat")
+        .inner_size(440.0, 640.0)
+        .always_on_top(true)
+        .decorations(true)
+        .build();
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -96,6 +110,18 @@ pub fn run() {
             app.global_shortcut().on_shortcut(shortcut, |app, _shortcut, event| {
                 if event.state == ShortcutState::Pressed {
                     show_main(app);
+                }
+            })?;
+            let point = Shortcut::new(Some(Modifiers::ALT), Code::Space);
+            app.global_shortcut().on_shortcut(point, |app, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    open_point_chat(app);
+                }
+            })?;
+            let point_win = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
+            app.global_shortcut().on_shortcut(point_win, |app, _shortcut, event| {
+                if event.state == ShortcutState::Pressed {
+                    open_point_chat(app);
                 }
             })?;
             Ok(())

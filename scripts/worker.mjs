@@ -60,7 +60,37 @@ async function runRoutines() {
   let changed = false;
   for (const routine of file.routines || []) {
     const last = state.routines?.[routine.id]?.lastRunAt;
-    if (!isRoutineDue(routine, last)) continue;
+    if (routine.trigger === "page" && routine.enabled && routine.pageUrl) {
+      const due = !last || Date.now() - new Date(last).getTime() >= 15 * 60 * 1000;
+      if (!due) continue;
+      const started = nowIso();
+      try {
+        const html = await fetch(routine.pageUrl).then((res) => res.text());
+        const stamp = String(html.length) + ":" + html.slice(0, 80);
+        const prev = state.routines?.[routine.id]?.stamp;
+        state.routines[routine.id] = { lastRunAt: started, status: "ok", stamp };
+        changed = true;
+        if (prev && prev !== stamp) {
+          await appendResult({ id: uid("res"), kind: "routine", title: routine.name, body: `The watched page changed: ${routine.pageUrl}`, createdAt: started, status: "ok" });
+          if (routine.notify !== false) await notify(`Routine: ${routine.name}`, "The watched page changed.");
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        await appendResult({ id: uid("res"), kind: "routine", title: routine.name, body: message, createdAt: started, status: "error" });
+        state.routines[routine.id] = { lastRunAt: started, status: "error" };
+        changed = true;
+      }
+      continue;
+    }
+    if (routine.trigger === "github" && routine.enabled) {
+      const due = !last || Date.now() - new Date(last).getTime() >= 10 * 60 * 1000;
+      if (!due) continue;
+    } else if (routine.trigger === "email" && routine.enabled) {
+      const due = !last || Date.now() - new Date(last).getTime() >= 15 * 60 * 1000;
+      if (!due) continue;
+    } else if (routine.trigger === "webhook") {
+      continue;
+    } else if (!isRoutineDue(routine, last)) continue;
     const started = nowIso();
     try {
       if (routine.kind === "mail") {
