@@ -16,6 +16,7 @@
   --speech: #f4f4f4;
   --speech-text: #161616;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
   font-family: "Segoe UI", system-ui, sans-serif;
   font-size: 13.5px;
 }
@@ -396,6 +397,77 @@ html.talk-open .mascot-layer { visibility: hidden; }
 .activity-row .row-icon { opacity: 0.8; }
 html.layout-phone .mascot-layer.chat-hidden { display: none; }
 html.layout-phone, html.layout-phone body, html.layout-phone #root { background: #121212; }
+html.layout-phone { font-size: 17px; }
+html.layout-phone .round-btn { width: 48px; height: 48px; }
+html.layout-phone .chat-float { top: calc(8px + var(--safe-top)); left: 14px; right: 14px; }
+html.layout-phone .bot-pill {
+  min-height: 48px; height: 48px; font-size: 18px; font-weight: 500;
+  padding: 0 16px 0 8px; gap: 8px;
+}
+html.layout-phone .bot-pill .bot-avatar,
+html.layout-phone .bot-pill .avatar,
+html.layout-phone .bot-pill canvas { width: 32px; height: 32px; }
+html.layout-phone .messages { padding: calc(72px + var(--safe-top)) 16px 12px; gap: 10px; }
+html.layout-phone .chat-stamp { font-size: 14px; margin: 8px 0 4px; }
+html.layout-phone .bubble {
+  max-width: 85%; padding: 16px 18px; border-radius: 22px;
+  font-size: 17px; line-height: 1.4;
+}
+html.layout-phone .bubble.user { max-width: 78%; }
+html.layout-phone .activity-row { font-size: 14px; color: #8d8d8d; }
+html.layout-phone .activity-icon { flex: 0 0 auto; color: #8d8d8d; }
+html.layout-phone .composer { padding: 8px 14px calc(12px + var(--safe-bottom)); }
+html.layout-phone .composer-pill { min-height: 56px; border-radius: 28px; padding: 6px 8px; }
+html.layout-phone .composer-pill textarea { min-height: 44px; font-size: 17px; padding: 10px 6px; }
+html.layout-phone .plus-in {
+  width: 36px; height: 36px; border-radius: 999px;
+  background: #3a3a3a; color: #f2f2f2; font-size: 22px;
+}
+html.layout-phone .composer-pill .round-btn { width: 40px; height: 40px; }
+html.layout-phone .phone-sheet,
+html.layout-phone .phone-home,
+html.layout-phone .signin,
+html.layout-phone .permission-sheet,
+html.layout-phone .lock-screen,
+html.layout-phone .crash-screen {
+  padding-top: calc(12px + var(--safe-top));
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
+html.layout-phone .phone-sheet { padding-left: 16px; padding-right: 16px; gap: 14px; }
+html.layout-phone .sheet-close { width: 48px; height: 48px; }
+html.layout-phone .settings-card { border-radius: 20px; }
+html.layout-phone .settings-kicker { font-size: 14px; margin: 8px 8px 0; }
+html.layout-phone .settings-help { font-size: 14px; }
+html.layout-phone .settings-row {
+  min-height: 60px; padding: 14px 16px; font-size: 17px; gap: 12px;
+}
+html.layout-phone .settings-row strong { font-size: 17px; font-weight: 600; }
+html.layout-phone .settings-row em { font-size: 14px; }
+html.layout-phone .row-value, html.layout-phone .settings-row .chevron { font-size: 16px; }
+html.layout-phone .promo-card { min-height: 72px; padding: 14px 16px; }
+html.layout-phone .promo-card strong { font-size: 17px; }
+html.layout-phone .promo-card em { font-size: 14px; }
+html.layout-phone .initials { width: 48px; height: 48px; font-size: 16px; }
+html.layout-phone .pill-switch { width: 52px; height: 32px; }
+html.layout-phone .pill-switch::after { width: 26px; height: 26px; top: 3px; left: 3px; background: #1a1a1a; }
+html.layout-phone .pill-switch.on { background: #bdbdbd; }
+html.layout-phone .pill-switch.on::after { transform: translateX(20px); background: #1a1a1a; }
+html.layout-phone .pill-switch.blue.on { background: #2f6fed; }
+html.layout-phone .pill-switch.blue.on::after { background: #fff; }
+html.layout-phone .profile-top { padding-top: 2px; }
+html.layout-phone .profile-hero h1 { font-size: 28px; font-weight: 750; }
+html.layout-phone .edit-pill {
+  min-height: 44px; padding: 0 22px; font-size: 16px;
+  display: inline-flex; align-items: center;
+}
+html.layout-phone .icon-row .row-icon {
+  width: 22px; height: 22px; display: grid; place-items: center; color: #d0d0d0;
+}
+html.layout-phone .phone-home { padding-left: 16px; padding-right: 16px; }
+html.layout-phone .phone-home-head strong { font-size: 28px; }
+html.layout-phone .phone-chat { min-height: 64px; }
+html.layout-phone .phone-chat strong { font-size: 17px; }
+html.layout-phone .phone-chat em { font-size: 14px; }
 .profile-top { display: flex; justify-content: space-between; align-items: center; }
 .profile-top-actions, .desktop-profile-actions { display: flex; gap: 0.45rem; }
 .desktop-profile-actions { justify-content: flex-end; }
@@ -453,7 +525,10 @@ html.layout-phone .shell-main.immersive { grid-template-rows: minmax(0, 1fr); }
 html.layout-phone .shell-main main { min-height: 0; overflow: auto; margin-bottom: 0; background: #121212; }
 html.layout-phone .shell-main.immersive main { margin-bottom: 0; overflow: auto; }
 html.layout-phone .shell-main.immersive main:has(.chat-layout) { overflow: hidden; }
-html.layout-phone .phone-home, html.layout-phone .phone-settings, html.layout-phone .phone-sheet { padding-bottom: 1rem; }
+html.layout-phone .phone-home, html.layout-phone .phone-settings, html.layout-phone .phone-sheet {
+  padding-top: calc(12px + var(--safe-top));
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
 html.layout-phone .phone-sheet { min-height: 100%; height: auto; overflow: visible; }
 html.layout-phone .sidebar { display: none; }
 html.layout-phone .sidebar.open {
@@ -508,6 +583,17 @@ html.layout-desktop .mascot-layer { inset: 0; }
   .gb-dialog-tabs button:nth-child(4)::before { content: "Bo"; }
   .gb-dialog-tabs button:nth-child(5)::before { content: "Pe"; }
   .gb-dialog-tabs button:nth-child(6)::before { content: "Va"; }
+}
+
+html.layout-phone .composer { padding-bottom: calc(12px + var(--safe-bottom)); }
+html.layout-phone .chat-float { top: calc(8px + var(--safe-top)); }
+html.layout-phone .messages { padding-top: calc(72px + var(--safe-top)); }
+html.layout-phone .signin,
+html.layout-phone .permission-sheet,
+html.layout-phone .lock-screen,
+html.layout-phone .crash-screen {
+  padding-top: calc(16px + var(--safe-top));
+  padding-bottom: calc(16px + var(--safe-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {
