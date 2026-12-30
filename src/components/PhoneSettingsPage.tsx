@@ -174,7 +174,7 @@ export function PhoneSettingsPage({
 
       {page === "appearance" && (
         <div className="settings-card settings-form">
-          {([["system", "System"], ["dark", "Dark"], ["light", "Light"], ["amoled", "AMOLED"], ["midnight", "Midnight"], ["sunset", "Sunset"], ["forest", "Forest"]] as const).map(([id, label]) => (
+          {([["system", "System"], ["pastel", "Pastel"], ["dark", "Dark"], ["light", "Light"], ["amoled", "AMOLED"], ["midnight", "Midnight"], ["sunset", "Sunset"], ["forest", "Forest"]] as const).map(([id, label]) => (
             <button key={id} className="settings-row option-row" onClick={() => patch({ theme: id })}>
               <span>{label}</span>
               {settings.theme === id && <span className="row-value">✓</span>}

@@ -5,6 +5,7 @@ import { rememberDetected } from "../lib/i18n";
 import { getSpeechRecognition, speakText, speechSupported, transcribeFallback, recordUntilStop } from "../lib/voice";
 import { HELPERS, helperById, migrateCharacterId } from "../mascots/cast";
 import { Avatar } from "../mascots/Avatar";
+import { ListenCard, useMicLevels } from "./ListenCard";
 import { runChat } from "../providers";
 import { captureScreen, isNativeApp } from "../lib/native";
 import { listChats, saveChat } from "../lib/db";
@@ -42,6 +43,8 @@ export function OverlayChat({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const micLevels = useMicLevels(listening);
+  const recRef = useRef<{ stop: () => void } | null>(null);
   const [shot, setShot] = useState("");
   const [details, setDetails] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -181,10 +184,10 @@ export function OverlayChat({
           rec.interimResults = false;
           rec.continuous = false;
           await new Promise<void>((resolve) => {
+            recRef.current = rec;
             rec.onresult = (event) => {
               const text = event.results[0]?.[0]?.transcript || "";
               setInput(text);
-              void ask(text);
             };
             rec.onend = () => resolve();
             rec.onerror = () => resolve();
@@ -243,6 +246,24 @@ export function OverlayChat({
         )}
         <div ref={endRef} />
       </div>
+      {listening ? (
+        <ListenCard
+          title={t(settings.uiLang, "listeningNow", { name: helper.name })}
+          transcript={input}
+          levels={micLevels}
+          cancelLabel={t(settings.uiLang, "cancelListen")}
+          sendLabel={t(settings.uiLang, "send")}
+          onCancel={() => {
+            recRef.current?.stop();
+            setListening(false);
+          }}
+          onSend={() => {
+            recRef.current?.stop();
+            setListening(false);
+            void ask(input);
+          }}
+        />
+      ) : (
       <form
         className="overlay-chat-form"
         onSubmit={(event) => {
@@ -261,6 +282,7 @@ export function OverlayChat({
         }}>Screen</button>
         <button className="primary" type="submit" disabled={busy}>{busy ? t(settings.uiLang, "thinking") : t(settings.uiLang, "send")}</button>
       </form>
+      )}
       {details && !lastError && <p className="hint">{details}</p>}
     </div>
   );

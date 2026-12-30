@@ -147,7 +147,7 @@ export interface AppSettings {
   voiceRate: number;
   voicePitch: number;
   cloudTtsKey: string;
-  theme: "system" | "dark" | "light" | "amoled" | "midnight" | "sunset" | "forest";
+  theme: "system" | "pastel" | "dark" | "light" | "amoled" | "midnight" | "sunset" | "forest";
   accent: string;
   accentMode: "bot" | "black";
   spellCheck: boolean;

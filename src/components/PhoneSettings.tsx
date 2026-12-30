@@ -17,6 +17,7 @@ function themeLabel(theme: AppSettings["theme"]): string {
   if (theme === "system") return "System";
   if (theme === "dark") return "Dark";
   if (theme === "light") return "Light";
+  if (theme === "pastel") return "Pastel";
   return theme;
 }
 

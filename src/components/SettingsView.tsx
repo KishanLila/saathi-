@@ -194,6 +194,7 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
         <label>Appearance
           <select value={settings.theme} onChange={(e) => patch({ theme: e.target.value as AppSettings["theme"] })}>
             <option value="system">Follow system</option>
+            <option value="pastel">Pastel</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
             <option value="amoled">AMOLED black</option>

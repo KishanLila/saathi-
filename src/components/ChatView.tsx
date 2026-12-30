@@ -5,11 +5,14 @@ import { dispatchWorkflow, loadJobs, loadRoutines, saveJobs } from "../lib/githu
 import { uid } from "../lib/ids";
 import { getSpeechRecognition, recordUntilStop, speakText, speechSupported, stopSpeaking, transcribeFallback } from "../lib/voice";
 import { detectLanguage, languageInstruction, voiceLangFor } from "../lib/language";
-import { greetingKey, rememberDetected, t } from "../lib/i18n";
+import { rememberDetected, t } from "../lib/i18n";
 import { helperById, moodFromChat, parseMentions } from "../mascots/cast";
 import { doneExpression, isKnowledgeQuestion } from "../mascots/expressions";
 import { setCharacterPresence } from "../mascots/presence";
 import { Avatar, BotFace } from "../mascots/Avatar";
+import { HELPERS } from "../mascots/cast";
+import { greetExpression } from "../mascots/expressions";
+import { ListenCard, useMicLevels } from "./ListenCard";
 import { runChat } from "../providers";
 import { friendlyError } from "../lib/friendlyError";
 import { addLibraryFile, getLibraryBlob, type LibraryFile } from "../lib/library";
@@ -61,6 +64,8 @@ export function ChatView({
   const [background, setBackground] = useState(false);
   const [agentJob, setAgentJob] = useState(false);
   const [listening, setListening] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const micLevels = useMicLevels(listening);
   const [speakingId, setSpeakingId] = useState<string>("");
   const [talk, setTalk] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -144,10 +149,6 @@ export function ChatView({
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [active?.messages.length, busy]);
 
-  const greeting = useMemo(() => {
-    const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date()));
-    return t(settings.uiLang, greetingKey(hour));
-  }, [settings.uiLang]);
 
   async function refresh(next: ChatThread) {
     await saveChat(next);
@@ -417,7 +418,7 @@ export function ChatView({
             const last = event.results[event.results.length - 1];
             setInput(last?.[0]?.transcript || "");
           };
-          rec.onend = () => setListening(false);
+          rec.onend = () => undefined;
           rec.onerror = () => setListening(false);
           rec.start();
           return;
@@ -427,10 +428,10 @@ export function ChatView({
       await addLibraryFile(blob, { name: `voice-${Date.now()}.webm`, folder: "Voice", mimeType: blob.type || "audio/webm", source: "voice" });
       const text = await transcribeFallback(blob, settings);
       setInput(text);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    } finally {
       setListening(false);
+    } catch (err) {
+      setListening(false);
+      alert(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -482,7 +483,7 @@ export function ChatView({
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>
             </button>
           )}
-          <button className="bot-pill" onClick={() => onOpenDetails?.()}>
+          <button className="bot-pill" onClick={() => setSwitcherOpen((open) => !open)} aria-label={t(settings.uiLang, "switchCharacter")}>
             <BotFace
               name={bot?.name || helper.name}
               avatar={bot?.avatar || (bot?.main === false ? "" : settings.botAvatar)}
@@ -491,12 +492,25 @@ export function ChatView({
               mood={moodFromChat(mood)}
               lite={settings.lite2d}
             />
-            <span>{bot?.name || helper.name}</span>
+            <span>{helper.name}</span>
           </button>
           <button className="round-btn" onClick={() => setTalk(true)} aria-label="Talk">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.2 3.8c.4-.4 1-.5 1.5-.3l2.1 1c.5.2.8.7.8 1.2v2c0 .4-.2.8-.5 1.1L9.8 10c.8 1.6 2.1 2.9 3.7 3.7l1.2-1.3c.3-.3.7-.5 1.1-.5h2c.5 0 1 .3 1.2.8l1 2.1c.2.5.1 1.1-.3 1.5l-1.3 1.3c-.4.4-1 .6-1.6.5C10.6 17.3 6.7 13.4 5.9 7.2c-.1-.6.1-1.2.5-1.6L7.2 3.8z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg>
           </button>
         </header>
+        {switcherOpen && (
+          <div className="char-switcher settings-card" role="listbox" aria-label={t(settings.uiLang, "switchCharacter")}>
+            {onOpenDetails && <button type="button" onClick={() => { setSwitcherOpen(false); onOpenDetails(); }}>Profile</button>}
+            {HELPERS.map((item) => (
+              <button key={item.id} type="button" className={item.id === helper.id ? "on" : ""} onClick={() => {
+                onSettings({ ...settings, activeHelper: item.id });
+                setSwitcherOpen(false);
+              }}>
+                <Avatar helper={item} size={40} />
+              </button>
+            ))}
+          </div>
+        )}
         {memoryChip && (
           <div className="memory-chip">
             <span>{memoryChip.kind === "forgot" ? "Removed from memory" : "Saved to memory"}</span>
@@ -552,12 +566,12 @@ export function ChatView({
             </div>
           )}
           {!active?.messages.length && (
-            <div className="empty">
-              <Avatar helper={helper} size={72} mood={moodFromChat(mood)} lite={settings.lite2d} />
-              <h2>
-                {greeting}, {settings.displayName}
-              </h2>
-              <p>{t(settings.uiLang, "emptyHint", { name: helper.name })}</p>
+            <div className="home-hero">
+              <div className="mascot-halo">
+                <p className="speech-bubble">{t(settings.uiLang, "mascotReady")}</p>
+                <Avatar helper={helper} size={160} mood={listening ? "listen" : "wave"} expression={listening ? undefined : greetExpression(helper.id)} lite={settings.lite2d} />
+              </div>
+              <h1 className="hello-line">{t(settings.uiLang, "helloToday", { name: settings.displayName })}</h1>
             </div>
           )}
           {active?.messages.map((message, index) => {
@@ -717,6 +731,24 @@ export function ChatView({
               ))}
             </div>
           )}
+          {listening ? (
+            <ListenCard
+              title={t(settings.uiLang, "listeningNow", { name: helper.name })}
+              transcript={input}
+              levels={micLevels}
+              cancelLabel={t(settings.uiLang, "cancelListen")}
+              sendLabel={t(settings.uiLang, "send")}
+              onCancel={() => {
+                recRef.current?.stop();
+                setListening(false);
+              }}
+              onSend={() => {
+                recRef.current?.stop();
+                setListening(false);
+                void send();
+              }}
+            />
+          ) : (
           <div className="composer-pill">
             <input ref={fileRef} type="file" accept="image/*,.pdf,.txt,.md,.json,.csv,audio/*" hidden onChange={(e) => e.target.files?.[0] && onPickFile(e.target.files[0])} />
             <button className="round-btn plus-in" type="button" onClick={() => setPlusOpen((v) => !v)} aria-label="Attach">+</button>
@@ -752,6 +784,23 @@ export function ChatView({
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
               </button>
             )}
+          </div>
+          )}
+          <div className="suggest-chips">
+            {([
+              ["chipBrief", "promptBrief"],
+              ["chipParcel", "promptParcel"],
+              ["chipBills", "promptBills"],
+              ["chipNotes", "promptNotes"],
+            ] as const).map(([label, prompt]) => (
+              <button key={label} type="button" onClick={() => {
+                if (listening) {
+                  recRef.current?.stop();
+                  setListening(false);
+                }
+                void send(t(settings.uiLang, prompt));
+              }}>{t(settings.uiLang, label)}</button>
+            ))}
           </div>
         </form>
       </section>
