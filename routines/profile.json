@@ -1,0 +1,4 @@
+{
+  "encrypted": false,
+  "note": "About me is stored in the browser. Sync writes an encrypted blob here only after a passphrase is set. Do not put personal details in this file unencrypted."
+}

@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "everyHours": 2,
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "maxEmails": 12,
+  "notify": true,
+  "query": "in:inbox newer_than:2d"
+}

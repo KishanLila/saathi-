@@ -1,0 +1,16 @@
+{
+  "enabled": {
+    "weather": true,
+    "web": true,
+    "rss": true,
+    "github": false,
+    "gmail": false,
+    "calendar": false,
+    "drive": false,
+    "notify": true
+  },
+  "rssFeeds": [
+    "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml"
+  ],
+  "weatherPlace": "Delhi"
+}

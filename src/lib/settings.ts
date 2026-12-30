@@ -1,0 +1,127 @@
+import type { AppSettings } from "../types";
+
+const KEY = "lumen.settings.v1";
+
+export function defaultSystem(botName = "Saathi"): string {
+  return `You are ${botName}, a personal companion for the user in India. Use Asia/Kolkata time. Be clear, practical, and concise. Understand English, Hindi, Gujarati, Hinglish, and Gujlish. Reply in the same language and script the user just used. When a connector tool can answer a question about mail, calendar, files, weather, news, parcels, or the web, use it. Never send email. If a reply is needed, create a draft and ask the user to confirm in the app. Never solve or bypass a CAPTCHA, login, OTP, or security question; ask the user to complete it. Never place a Deriv trade or pay a bill. Market notes are not investment advice. Government help must use official .gov.in sites and warn about scam pages. You may suggest useful routines such as a daily mail summary or parcel checks. Sign emails and messages with the user's name when that fits. If you learn a lasting personal fact, call propose_memory and wait for the user to approve it.`;
+}
+
+export const DEFAULT_SYSTEM = defaultSystem("Saathi");
+
+export function defaultSettings(): AppSettings {
+  return {
+    displayName: "Kishan",
+    botName: "Saathi",
+    botAvatar: "",
+    provider: "gemini",
+    models: {
+      gemini: "gemini-3.5-flash-lite",
+      groq: "openai/gpt-oss-20b",
+      xai: "grok-4.7",
+      local: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    },
+    keys: { gemini: "", groq: "", xai: "" },
+    customModel: "",
+    geminiSearch: false,
+    localMode: "webllm",
+    localModel: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+    wasmModel: "HuggingFaceTB/SmolLM2-135M-Instruct",
+    ollamaUrl: "http://localhost:11434/v1",
+    lmstudioUrl: "http://localhost:1234/v1",
+    localEndpointModel: "",
+    githubOwner: "",
+    githubRepo: "",
+    githubToken: "",
+    githubBranch: "main",
+    resultsPassphrase: "",
+    connectors: {
+      weather: true,
+      web: true,
+      rss: true,
+      github: false,
+      gmail: false,
+      calendar: false,
+      drive: false,
+      notify: true,
+      parcels: true,
+      markets: true,
+      deriv: false,
+      trains: true,
+      notes: true,
+      study: true,
+      govt: true,
+      bills: true,
+      prices: true,
+      whatsapp: true,
+      scanner: true,
+      festivals: true,
+      screen: true,
+      aftershipKey: "",
+      seventeenTrackKey: "",
+      derivAppId: "",
+      derivToken: "",
+      weatherPlace: "Delhi",
+      rssFeeds: "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml",
+      tavilyKey: "",
+      jinaKey: "",
+      googleClientId: "",
+      ntfyTopic: "",
+      telegramBotToken: "",
+      telegramChatId: "",
+    },
+    systemPrompt: DEFAULT_SYSTEM,
+    helpersEnabled: true,
+    helperCount: 6,
+    activeHelper: "nova",
+    voiceLang: "en-IN",
+    uiLang: "auto",
+    overlayEnabled: false,
+    autoSpeak: false,
+    voiceName: "",
+    voiceRate: 1,
+    voicePitch: 1,
+    cloudTtsKey: "",
+    theme: "system",
+    accent: "#e8b86d",
+  };
+}
+
+export function loadSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaultSettings();
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const base = defaultSettings();
+    const botName = parsed.botName?.trim() || base.botName;
+    const systemPrompt = parsed.systemPrompt?.includes("You are Lumen")
+      ? defaultSystem(botName)
+      : parsed.systemPrompt || defaultSystem(botName);
+    return {
+      ...base,
+      ...parsed,
+      botName,
+      botAvatar: parsed.botAvatar || "",
+      systemPrompt,
+      models: { ...base.models, ...(parsed.models || {}) },
+      keys: { ...base.keys, ...(parsed.keys || {}) },
+      connectors: { ...base.connectors, ...(parsed.connectors || {}) },
+    };
+  } catch {
+    return defaultSettings();
+  }
+}
+
+export function saveSettings(settings: AppSettings): void {
+  localStorage.setItem(KEY, JSON.stringify(settings));
+}
+
+export function activeModel(settings: AppSettings): string {
+  if (settings.customModel.trim()) return settings.customModel.trim();
+  if (settings.provider === "local") {
+    if (settings.localMode === "webllm") return settings.localModel;
+    if (settings.localMode === "wasm") return settings.wasmModel;
+    return settings.localEndpointModel || "local-model";
+  }
+  if (settings.provider === "demo") return "demo";
+  return settings.models[settings.provider];
+}

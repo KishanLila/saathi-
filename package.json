@@ -1,0 +1,42 @@
+{
+  "name": "saathi",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Personal AI assistant PWA hosted on GitHub Pages, with GitHub Actions as the background computer.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test scripts/test/*.test.mjs",
+    "worker": "node scripts/worker.mjs",
+    "lint:workflows": "actionlint"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@huggingface/transformers": "^4.4.0",
+    "@mlc-ai/web-llm": "^0.2.89",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.13.0",
+    "imapflow": "^2.15.3",
+    "marked": "^18.4.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@types/dompurify": "^3.0.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

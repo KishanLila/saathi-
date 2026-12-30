@@ -1,0 +1,76 @@
+name: Saathi worker
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Optional job id to run
+        required: false
+        default: ""
+      force_parcels:
+        description: Check parcels even if the 3 hour wait has not passed
+        required: false
+        default: "0"
+  repository_dispatch:
+    types: [lumen-job]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lumen-worker
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright when an agent job may run
+        run: npx playwright install --with-deps chromium
+      - name: Run routines and jobs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESULTS_PASSPHRASE: ${{ secrets.RESULTS_PASSPHRASE }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          AFTERSHIP_API_KEY: ${{ secrets.AFTERSHIP_API_KEY }}
+          SEVENTEENTRACK_API_KEY: ${{ secrets.SEVENTEENTRACK_API_KEY }}
+          DERIV_API_TOKEN: ${{ secrets.DERIV_API_TOKEN }}
+          DERIV_APP_ID: ${{ secrets.DERIV_APP_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ github.event.inputs.job_id || github.event.client_payload.job_id }}
+          FORCE_PARCELS: ${{ github.event.inputs.force_parcels || '0' }}
+        run: node scripts/worker.mjs --mode=routines,jobs,agent,parcels,watchers
+      - name: Save results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add routines library skills .lumen-workspace || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Update Saathi routine and job results"
+          git push
+      - name: Upload agent files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-agent-files
+          path: .lumen-workspace
+          if-no-files-found: ignore
