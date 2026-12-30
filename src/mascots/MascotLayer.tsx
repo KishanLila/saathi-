@@ -164,6 +164,15 @@ export function MascotLayer({
               {action.label}
             </button>
           ))}
+          <button
+            onClick={() => {
+              onPick(menu.id);
+              onAction(menu, { id: "screen", label: "Screen helper", navigate: "#/screen" });
+              setMenu(null);
+            }}
+          >
+            Screen helper
+          </button>
           <p className="hint">Every helper can do every task. Suggestions are only shortcuts.</p>
         </div>
       )}

@@ -29,6 +29,19 @@ fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_main(app: AppHandle, hash: String) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        let safe = hash.replace('\\', "").replace('\'', "").replace('"', "");
+        let _ = window.eval(&format!(
+            "location.hash = '{safe}'; window.dispatchEvent(new Event('saathi-draft'));"
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn set_click_through(app: AppHandle, ignore: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("overlay") {
         window.set_ignore_cursor_events(ignore).map_err(|e| e.to_string())?;
@@ -53,7 +66,7 @@ pub fn run() {
             Some(vec!["--hidden"]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_autostart, notify, set_click_through])
+        .invoke_handler(tauri::generate_handler![set_autostart, notify, set_click_through, open_main])
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Open Saathi", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;

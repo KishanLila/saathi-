@@ -24,20 +24,30 @@ export function profilePrompt(state, audience = "jobs") {
   return `About the user (personalise replies, sign with their name when useful, match their writing style):\n${lines.join("\n")}`;
 }
 
+function encryptedBlob(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.encrypted === true && raw.data) return raw;
+  if (raw.encrypted && typeof raw.encrypted === "object" && raw.encrypted.data) return raw.encrypted;
+  return null;
+}
+
 export async function loadJobProfilePrompt() {
-  const raw = await readJson("routines/profile.json", null);
-  if (!raw) return "";
-  if (!raw.encrypted) {
-    console.warn("Skipping unencrypted routines/profile.json");
-    return "";
-  }
   const passphrase = process.env.RESULTS_PASSPHRASE;
   if (!passphrase) return "";
-  try {
-    return profilePrompt(decryptJson(raw, passphrase), "jobs");
-  } catch {
-    return "";
+  const files = [await readJson("sync/profile.json", null), await readJson("routines/profile.json", null)];
+  for (const raw of files) {
+    const blob = encryptedBlob(raw);
+    if (!blob) {
+      if (raw) console.warn("Skipping unencrypted profile file");
+      continue;
+    }
+    try {
+      return profilePrompt(decryptJson(blob, passphrase), "jobs");
+    } catch {
+      /* try the other encrypted copy */
+    }
   }
+  return "";
 }
 
 export function botNameFromEnv() {

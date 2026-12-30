@@ -5,6 +5,10 @@ description = "Saathi desktop companion"
 authors = ["Saathi"]
 edition = "2021"
 
+[lib]
+name = "saathi_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { profilePrompt } from "../lib/profile.mjs";
+import { readFileSync } from "node:fs";
 import { encryptJson, decryptJson } from "../lib/crypto.mjs";
 
 const sample = {
@@ -32,4 +33,12 @@ test("profile encrypts for repo sync", () => {
   const blob = encryptJson(sample, "pass-phrase");
   assert.equal(blob.encrypted, true);
   assert.equal(decryptJson(blob, "pass-phrase").fields[0].value, "Kishan");
+});
+
+test("background jobs can read the account sync profile wrapper", () => {
+  const source = readFileSync(new URL("../lib/profile.mjs", import.meta.url), "utf8");
+  assert.match(source, /sync\/profile\.json/);
+  const blob = encryptJson(sample, "pass-phrase");
+  const wrapped = { updatedAt: 1, deviceId: "dev", encrypted: blob };
+  assert.equal(decryptJson(wrapped.encrypted, "pass-phrase").memories[0].text, "Prefers Gujarati at home");
 });

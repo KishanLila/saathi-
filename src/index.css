@@ -155,7 +155,7 @@ a { color: var(--gold); }
 
 .chat-layout { display: grid; grid-template-columns: 1fr; min-height: calc(100dvh - 8px); }
 .chat-history { display: grid; align-content: start; gap: 0.4rem; margin-top: 0.4rem; min-width: 0; min-height: 0; flex: 1 1 auto; }
-.chat-history-list { overflow: auto; max-height: 36vh; display: grid; align-content: start; gap: 0.35rem; min-width: 0; }
+.chat-history-list { overflow: auto; max-height: 42vh; display: grid; align-content: start; gap: 0.35rem; min-width: 0; min-height: 12rem; }
 .chat-history-label { margin: 0.35rem 0 0.15rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .chat-history-menu { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 1rem; }
 .chat-history-menu .card { display: grid; gap: 0.35rem; width: min(280px, 100%); margin: 0; }
@@ -244,7 +244,7 @@ a { color: var(--gold); }
 .gb-sidebar { gap: 0.45rem; overflow: auto; overflow-x: hidden; min-width: 0; }
 .gb-sidebar > *, .chat-history-list > div { min-width: 0; max-width: 100%; }
 .gb-search { margin-top: 0.2rem; }
-.gb-bots { display: grid; gap: 0.3rem; overflow: auto; max-height: 34vh; flex: 0 1 auto; min-width: 0; }
+.gb-bots { display: grid; gap: 0.3rem; overflow: auto; max-height: 28vh; flex: 0 1 auto; min-width: 0; }
 .gb-bot { display: flex; gap: 0.5rem; align-items: center; text-align: left; background: transparent; width: 100%; min-width: 0; }
 .gb-bot span { display: grid; min-width: 0; }
 .gb-bot em { color: var(--muted); font-style: normal; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -284,9 +284,18 @@ html.desktop-overlay, html.desktop-overlay body, html.desktop-overlay #root { ba
 .desktop-overlay .mascot-layer { left: 0; }
 
 @media (min-width: 901px) {
+  html, body, #root { height: 100%; overflow: hidden; }
   .bottom-nav { display: none; }
-  .shell-main { grid-template-rows: 1fr; }
-  .chat-layout { min-height: 100dvh; }
+  .app.shell { height: 100dvh; min-height: 100dvh; overflow: hidden; }
+  .sidebar { height: 100dvh; min-height: 0; overflow: hidden; }
+  .gb-bots { max-height: 22vh; }
+  .chat-history { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .chat-history-list { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; }
+  .gb-connect, .gb-account { margin-top: 0.35rem; }
+  .shell-main { grid-template-rows: 1fr; height: 100dvh; min-height: 0; }
+  .shell-main main { min-height: 0; height: 100%; overflow: auto; }
+  .chat-layout, .chat-main { height: 100%; min-height: 0; overflow: hidden; }
+  .messages { min-height: 0; }
 }
 
 @media (max-width: 900px) {

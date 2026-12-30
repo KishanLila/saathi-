@@ -29,6 +29,10 @@ export async function setClickThrough(ignore: boolean): Promise<void> {
   await invoke("set_click_through", { ignore });
 }
 
+export async function openMainWindow(hash: string): Promise<void> {
+  await invoke("open_main", { hash });
+}
+
 export async function captureDesktopScreen(): Promise<string> {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
   const track = stream.getVideoTracks()[0];

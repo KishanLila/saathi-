@@ -11,7 +11,8 @@ import { Avatar } from "../mascots/Avatar";
 import { runChat } from "../providers";
 import { addLibraryFile, getLibraryBlob, type LibraryFile } from "../lib/library";
 import { loadProfile, pendingProposals, saveProfile } from "../lib/profile";
-import { addMemory, deleteMemory, forgetMatching, maybeEmbed, parseForget, parseRemember, storeChatSummary, updateMemory } from "../lib/memory";
+import { addMemory, deleteMemory, forgetMatching, maybeEmbed, parseForget, parseRemember, restoreMemories, storeChatSummary, updateMemory } from "../lib/memory";
+import type { MemoryItem } from "../lib/profile";
 import { ensureNotifyPermission, loadTodos, parseReminder, saveTodos } from "../lib/notes";
 import { scheduleNativeAlarm } from "../lib/native";
 import type { SaathiBot } from "../lib/bots";
@@ -61,7 +62,7 @@ export function ChatView({
   const recRef = useRef<{ stop: () => void } | null>(null);
   const [proposals, setProposals] = useState(() => pendingProposals());
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [memoryChip, setMemoryChip] = useState<{ id: string; text: string } | null>(null);
+  const [memoryChip, setMemoryChip] = useState<{ id: string; text: string; kind: "saved" | "forgot"; removed?: MemoryItem[] } | null>(null);
   const botId = bot?.id || "saathi";
 
   useEffect(() => {
@@ -154,12 +155,14 @@ export function ChatView({
     if (remembered && !images.length) {
       const item = addMemory(remembered, { botId: "" });
       void maybeEmbed(remembered, settings).then((embedding) => embedding && updateMemory(item.id, { embedding }));
-      setMemoryChip({ id: item.id, text: item.text });
+      setMemoryChip({ id: item.id, text: item.text, kind: "saved" });
     }
     const forgotten = parseForget(text);
     if (forgotten && !images.length) {
       const removed = forgetMatching(forgotten);
-      setMemoryChip(removed[0] ? { id: removed[0].id, text: `Forgot: ${removed.map((row) => row.text).join("; ")}` } : { id: "", text: "No matching memory" });
+      setMemoryChip(removed[0]
+        ? { id: removed[0].id, text: removed.map((row) => row.text).join("; "), kind: "forgot", removed }
+        : { id: "", text: "No matching memory", kind: "forgot" });
     }
     const reminder = settings.connectors.notes ? parseReminder(text) : null;
     if (reminder && !images.length) {
@@ -427,13 +430,18 @@ export function ChatView({
         </header>
         {memoryChip && (
           <div className="memory-chip">
-            <span>Saved to memory</span>
+            <span>{memoryChip.kind === "forgot" ? "Removed from memory" : "Saved to memory"}</span>
             <button onClick={() => {
+              if (memoryChip.kind !== "saved") return;
               const next = prompt("Edit memory", memoryChip.text);
               if (next && memoryChip.id) updateMemory(memoryChip.id, { text: next });
               setMemoryChip(null);
             }}>{memoryChip.text}</button>
-            <button onClick={() => { if (memoryChip.id) deleteMemory(memoryChip.id); setMemoryChip(null); }}>Undo</button>
+            <button onClick={() => {
+              if (memoryChip.kind === "forgot") restoreMemories(memoryChip.removed || []);
+              else if (memoryChip.id) deleteMemory(memoryChip.id);
+              setMemoryChip(null);
+            }}>Undo</button>
           </div>
         )}
         <Switcher activeId={settings.activeHelper} onPick={(id) => onSettings({ ...settings, activeHelper: id })} />

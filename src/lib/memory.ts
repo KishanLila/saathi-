@@ -81,6 +81,13 @@ export function forgetMatching(query: string): MemoryItem[] {
   return removed;
 }
 
+export function restoreMemories(rows: MemoryItem[]): void {
+  if (!rows.length) return;
+  const state = loadProfile();
+  const have = new Set(state.memories.map((memory) => memory.id));
+  saveProfile({ ...state, memories: [...rows.filter((memory) => !have.has(memory.id)), ...state.memories] });
+}
+
 function tokens(text: string): string[] {
   return text
     .toLowerCase()

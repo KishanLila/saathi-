@@ -21,11 +21,13 @@ export function SettingsDialog({
   settings,
   onChange,
   onClose,
+  onSignedOut,
   initialTab = "General",
 }: {
   settings: AppSettings;
   onChange: (next: AppSettings) => void;
   onClose: () => void;
+  onSignedOut?: () => void;
   initialTab?: (typeof TABS)[number];
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(initialTab);
@@ -38,6 +40,7 @@ export function SettingsDialog({
   const [vaultReady, setVaultReady] = useState(false);
   const [qr, setQr] = useState("");
   const [linkText, setLinkText] = useState("");
+  const [autostart, setAutostartOn] = useState(() => localStorage.getItem("saathi.autostart") === "1");
   const account = loadAccount();
   const usage = loadUsage();
 
@@ -200,6 +203,7 @@ export function SettingsDialog({
                   saveAccount({ ...account, signedIn: false, localOnly: false });
                   patch({ githubToken: "" });
                   setStatus("Signed out of this device. Encrypted files stay in the repository.");
+                  onSignedOut?.();
                 }}>Sign out of this device</button>
               </>
             )}
@@ -275,7 +279,16 @@ export function SettingsDialog({
                 <a href="#/overlay-setup">Phone overlay setup</a>
                 {isDesktopApp() && (
                   <label className="check">
-                    <input type="checkbox" onChange={(e) => void setAutostart(e.target.checked)} /> Start Saathi when Windows logs in
+                    <input
+                      type="checkbox"
+                      checked={autostart}
+                      onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setAutostartOn(enabled);
+                        localStorage.setItem("saathi.autostart", enabled ? "1" : "0");
+                        void setAutostart(enabled);
+                      }}
+                    /> Start Saathi when Windows logs in
                   </label>
                 )}
                 <h3>Import memory</h3>

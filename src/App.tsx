@@ -29,9 +29,9 @@ import { SkillsView } from "./components/SkillsView";
 import { StudyView } from "./components/StudyView";
 import { TrainsView } from "./components/TrainsView";
 import { WhatsAppView } from "./components/WhatsAppView";
-import { loadAccount, needsSignIn } from "./lib/account";
+import { loadAccount, needsSignIn, saveAccount } from "./lib/account";
 import { botById, createBot, hiddenBots, loadBots, patchBot, saveBots, visibleBots, type SaathiBot } from "./lib/bots";
-import { isDesktopApp, notifyDesktop } from "./lib/desktop";
+import { isDesktopApp, notifyDesktop, openMainWindow } from "./lib/desktop";
 import { emitHelperEvent } from "./lib/events";
 import { deleteChat, listChats, saveChat } from "./lib/db";
 import { loadChallenges, loadParcels, loadResults } from "./lib/github";
@@ -119,6 +119,23 @@ export function App() {
       window.removeEventListener("touchend", onEnd);
     };
   }, [historyOpen]);
+
+  useEffect(() => {
+    const take = () => {
+      const pending = localStorage.getItem("saathi.draft");
+      if (!pending) return;
+      localStorage.removeItem("saathi.draft");
+      setDraft(pending);
+      if (location.hash !== "#/chat") location.hash = "#/chat";
+    };
+    take();
+    window.addEventListener("focus", take);
+    window.addEventListener("saathi-draft", take);
+    return () => {
+      window.removeEventListener("focus", take);
+      window.removeEventListener("saathi-draft", take);
+    };
+  }, [tab]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -216,12 +233,32 @@ export function App() {
   useEffect(() => {
     const account = loadAccount();
     if (!account.signedIn || !settings.resultsPassphrase || !settings.githubToken) return;
+    let syncing = false;
+    let soon = 0;
     const run = () => {
-      void syncAccount(settings, settings.resultsPassphrase).catch(() => {});
+      if (syncing) return;
+      syncing = true;
+      void syncAccount(settings, settings.resultsPassphrase).catch(() => {}).finally(() => {
+        syncing = false;
+      });
+    };
+    const schedule = () => {
+      if (syncing) return;
+      window.clearTimeout(soon);
+      soon = window.setTimeout(run, 1200);
     };
     run();
     const timer = window.setInterval(run, 45000);
-    return () => window.clearInterval(timer);
+    window.addEventListener("saathi-chats", schedule);
+    window.addEventListener("lumen-profile", schedule);
+    window.addEventListener("saathi-bots", schedule);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(soon);
+      window.removeEventListener("saathi-chats", schedule);
+      window.removeEventListener("lumen-profile", schedule);
+      window.removeEventListener("saathi-bots", schedule);
+    };
   }, [settings]);
 
   useEffect(() => {
@@ -432,7 +469,12 @@ export function App() {
         count={settings.helperCount}
         activeId={settings.activeHelper}
         onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
-        onAction={onAction}
+        onAction={(helper, action) => {
+          setSettings((s) => ({ ...s, activeHelper: helper.id }));
+          if (action.prompt) localStorage.setItem("saathi.draft", action.prompt);
+          const hash = action.navigate || (action.run === "mail" ? "#/routines" : action.run === "settings" ? "#/settings" : "#/chat");
+          void openMainWindow(hash);
+        }}
       />
     );
   }
@@ -540,7 +582,13 @@ export function App() {
               </div>
             )}
             <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Add account</button>
-            <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Sign out</button>
+            <button onClick={() => {
+              if (!confirm("Sign out of this device?")) return;
+              saveAccount({ ...loadAccount(), signedIn: false, localOnly: false });
+              setSettings((s) => ({ ...s, githubToken: "" }));
+              setAccountOpen(false);
+              setSignedGate(true);
+            }}>Sign out</button>
           </div>
         )}
       </aside>
@@ -564,7 +612,16 @@ export function App() {
         />
       )}
       {settingsOpen && (
-        <SettingsDialog settings={settings} onChange={setSettings} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} />
+        <SettingsDialog
+          settings={settings}
+          onChange={setSettings}
+          onClose={() => setSettingsOpen(false)}
+          initialTab={settingsTab}
+          onSignedOut={() => {
+            setSettingsOpen(false);
+            setSignedGate(true);
+          }}
+        />
       )}
       {botMenu && (
         <div className="gb-menu" style={{ left: botMenu.x, top: botMenu.y }} onClick={() => setBotMenu(null)}>
@@ -588,7 +645,7 @@ export function App() {
           </div>
         </div>
       )}
-      {!settingsOpen && !isDesktopApp() && (
+      {!settingsOpen && !detailsOpen && !isDesktopApp() && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}
@@ -597,7 +654,7 @@ export function App() {
           onAction={onAction}
         />
       )}
-      {!settingsOpen && isDesktopApp() && settings.helpersEnabled && (
+      {!settingsOpen && !detailsOpen && isDesktopApp() && settings.helpersEnabled && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}
