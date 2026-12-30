@@ -87,7 +87,11 @@ export function PhoneHome({
             {!menu.main && (
               <>
                 <button onClick={() => setMore((v) => !v)}>More</button>
-                {more && <button className="danger" onClick={() => { onDelete(menu.id); setMenu(null); }}>Delete</button>}
+                {more && <button className="danger" onClick={() => {
+                  if (!confirm(`Delete “${menu.name}”? This removes the bot from the list.`)) return;
+                  onDelete(menu.id);
+                  setMenu(null);
+                }}>Delete</button>}
               </>
             )}
           </div>

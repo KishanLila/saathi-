@@ -103,7 +103,7 @@ export function BotProfile({
           <button className="settings-row" onClick={() => { setMore(false); setEditing(true); }}>Rename</button>
           <button className="settings-row" onClick={() => { setMore(false); onHide(); }}>Hide</button>
           <button className="settings-row" onClick={() => { setMore(false); onDuplicate(duplicateBot(bot)); }}>Duplicate</button>
-          {!bot.main && <button className="settings-row danger-row" onClick={() => { setMore(false); onDelete(); }}>Delete</button>}
+          {!bot.main && <button className="settings-row danger-row" onClick={() => { if (!confirm(`Delete “${bot.name}”?`)) return; setMore(false); onDelete(); }}>Delete</button>}
         </div>
       )}
       <div className="profile-hero">
@@ -200,7 +200,7 @@ export function BotProfile({
         </div>
       )}
       {!bot.main && (
-        <button className="delete-bot" onClick={onDelete}>Delete bot</button>
+        <button className="delete-bot" onClick={() => { if (confirm(`Delete “${bot.name}”?`)) onDelete(); }}>Delete bot</button>
       )}
       {editing && (
         <div className="gb-dialog-backdrop" onClick={() => setEditing(false)}>

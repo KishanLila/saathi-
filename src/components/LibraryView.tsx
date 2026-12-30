@@ -8,11 +8,13 @@ import {
   loadLibraryFolders,
   loadLibraryIndex,
   moveLibraryFile,
+  putLibraryBlob,
   saveLibraryFolders,
   saveLibraryIndex,
   searchLibrary,
   type LibraryFile,
 } from "../lib/library";
+import { offerUndo } from "../lib/undo";
 import type { AppSettings } from "../types";
 
 const SMALL = 800_000;
@@ -138,10 +140,18 @@ export function LibraryView({ settings, onAttach }: { settings: AppSettings; onA
   }
 
   async function remove(file: LibraryFile) {
+    if (!confirm(`Delete “${file.name}”? You can undo this from the snackbar.`)) return;
+    const blob = await getLibraryBlob(file.id);
     await deleteLibraryBlob(file.id);
     const next = files.filter((f) => f.id !== file.id);
     setFiles(next);
     if (settings.githubToken) await writeJsonFile(settings, "library/index.json", { files: next }, "Update library index");
+    offerUndo("Library file deleted", async () => {
+      if (blob) await putLibraryBlob(file.id, blob);
+      const restored = [file, ...next];
+      setFiles(restored);
+      saveLibraryIndex(restored);
+    });
   }
 
   function createFolder() {

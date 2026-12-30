@@ -14,6 +14,7 @@ import {
   type NoteItem,
   type TodoItem,
 } from "../lib/notes";
+import { offerUndo } from "../lib/undo";
 import type { AppSettings } from "../types";
 
 const HEALTH: { kind: TodoItem["kind"]; text: string; hours: number }[] = [
@@ -89,7 +90,14 @@ export function NotesView({ settings }: { settings: AppSettings }) {
         {notes.map((item) => (
           <p key={item.id}>
             {item.text}{" "}
-            <button onClick={() => { const next = notes.filter((n) => n.id !== item.id); setNotes(next); saveNotes(next); }}>Delete</button>
+            <button className="danger" onClick={() => {
+              if (!confirm("Delete this note? You can undo this from the snackbar.")) return;
+              const previous = notes;
+              const next = notes.filter((n) => n.id !== item.id);
+              setNotes(next);
+              saveNotes(next);
+              offerUndo("Note deleted", () => { setNotes(previous); saveNotes(previous); });
+            }}>Delete</button>
           </p>
         ))}
       </section>

@@ -3,6 +3,7 @@ import { deleteRepoFile, getFile, listDir, putBinary, putFile } from "../lib/git
 import { addLibraryFile } from "../lib/library";
 import { t } from "../lib/i18n";
 import { loadSkillCache, parseSkillMarkdown, saveSkillCache, slugify, STARTER_SKILLS, toSkillMarkdown, type Skill } from "../lib/skills";
+import { offerUndo } from "../lib/undo";
 import type { AppSettings } from "../types";
 
 export function SkillsView({ settings }: { settings: AppSettings }) {
@@ -58,8 +59,15 @@ export function SkillsView({ settings }: { settings: AppSettings }) {
   }
 
   async function remove(skill: Skill) {
+    if (!confirm(`Delete “${skill.name}”? You can undo this from the snackbar.`)) return;
+    const previous = skills;
     setSkills(skills.filter((s) => s.slug !== skill.slug));
+    saveSkillCache(skills.filter((s) => s.slug !== skill.slug));
     if (settings.githubToken) await deleteRepoFile(settings, `skills/${skill.slug}/SKILL.md`, `Delete skill ${skill.slug}`).catch((e) => setStatus(String(e.message || e)));
+    offerUndo("Skill deleted", () => {
+      setSkills(previous);
+      saveSkillCache(previous);
+    });
   }
 
   function exportSkill(skill: Skill) {

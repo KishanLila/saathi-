@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { groupHistory, visibleHistory } from "../lib/chatHistory";
+import { restoreChat } from "../lib/db";
+import { offerUndo } from "../lib/undo";
+import { Skeleton } from "./Skeleton";
 import type { ChatThread } from "../types";
 
 export function ChatHistory({
@@ -10,6 +13,7 @@ export function ChatHistory({
   onOpen,
   onChange,
   onDelete,
+  loading = false,
 }: {
   chats: ChatThread[];
   botId: string;
@@ -18,6 +22,7 @@ export function ChatHistory({
   onOpen: (chat: ChatThread) => void;
   onChange: (chat: ChatThread) => void;
   onDelete: (id: string) => void;
+  loading?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
@@ -42,7 +47,8 @@ export function ChatHistory({
             ))}
           </div>
         ))}
-        {!groups.length && <p className="hint">{archived ? "No archived chats." : "No chats yet."}</p>}
+        {loading && <Skeleton rows={4} />}
+        {!loading && !groups.length && <p className="hint">{archived ? "No archived chats." : "No chats yet."}</p>}
       </div>
       {menu && (
         <div className="chat-history-menu" onClick={() => setMenu(null)}>
@@ -59,11 +65,22 @@ export function ChatHistory({
               if (folder !== null) onChange({ ...menu, folder: folder.trim(), updatedAt: Date.now() });
               setMenu(null);
             }}>Move to folder</button>
-            <button onClick={() => { onChange({ ...menu, archived: !menu.archived, updatedAt: Date.now() }); setMenu(null); }}>{menu.archived ? "Unarchive" : "Archive"}</button>
+            <button onClick={() => {
+              const next = { ...menu, archived: !menu.archived, updatedAt: Date.now() };
+              onChange(next);
+              if (next.archived) offerUndo("Chat archived", () => onChange({ ...menu, archived: false, updatedAt: Date.now() }));
+              setMenu(null);
+            }}>{menu.archived ? "Unarchive" : "Archive"}</button>
             <button onClick={() => { onChange({ ...menu, dontRemember: !menu.dontRemember, updatedAt: Date.now() }); setMenu(null); }}>
               {menu.dontRemember ? "Remember this chat" : "Don't remember this chat"}
             </button>
-            <button onClick={() => { onDelete(menu.id); setMenu(null); }}>Delete</button>
+            <button className="danger" onClick={() => {
+              if (!confirm(`Delete “${menu.title}”? You can undo this from the snackbar.`)) return;
+              const chat = menu;
+              onDelete(chat.id);
+              offerUndo("Chat deleted", () => restoreChat(chat));
+              setMenu(null);
+            }}>Delete</button>
             <button onClick={() => setMenu(null)}>Close</button>
           </div>
         </div>
