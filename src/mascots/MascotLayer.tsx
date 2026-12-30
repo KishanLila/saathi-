@@ -86,7 +86,7 @@ export function MascotLayer({
   const [, tick] = useState(0);
   const roamers = useRef<Roamer[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<{ id: string; dx: number; dy: number; moved: boolean; timer: number } | null>(null);
+  const drag = useRef<{ id: string; dx: number; dy: number; moved: boolean; held: boolean; timer: number } | null>(null);
   const reactUntil = useRef(0);
   const reactMood = useRef<CharacterMood>("happy");
   const androidStage = document.documentElement.classList.contains("android-characters");
@@ -266,10 +266,13 @@ export function MascotLayer({
               const current = roamers.current.find((item) => item.id === helper.id);
               if (!current) return;
               (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
-              const timer = window.setTimeout(() => setMenu(helper), 550);
+              const timer = window.setTimeout(() => {
+                if (drag.current?.id === helper.id) drag.current.held = true;
+                setMenu(helper);
+              }, 550);
               const px = androidStage ? event.screenX : event.clientX;
               const py = androidStage ? event.screenY : event.clientY;
-              drag.current = { id: helper.id, dx: px - current.x, dy: py - current.y, moved: false, timer };
+              drag.current = { id: helper.id, dx: px - current.x, dy: py - current.y, moved: false, held: false, timer };
             }}
             onPointerMove={(event) => {
               const state = drag.current;
@@ -299,6 +302,7 @@ export function MascotLayer({
               setDragging(false);
               overlayBridge()?.setDragging?.(false);
               if (!state || !roamerNow) return;
+              if (state.held) return;
               if (!state.moved) {
                 onPick(helper.id);
                 if (androidStage && overlayBridge()?.openChat) overlayBridge()?.openChat?.();

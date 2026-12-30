@@ -139,6 +139,7 @@ export function OverlayChat({
         sources: result.sources,
         providerContents: result.providerContents,
         providerToolCalls: result.providerToolCalls,
+        providerMessages: result.providerMessages,
       };
       const next = { ...pending, messages: [...pending.messages, answer], updatedAt: Date.now(), title: pending.title || `Quick chat · ${active.name}` };
       setChat(next);

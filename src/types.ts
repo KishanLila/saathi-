@@ -33,6 +33,7 @@ export interface ChatMessage {
   errorDetail?: string;
   providerContents?: { role: string; parts: Record<string, unknown>[] }[];
   providerToolCalls?: Record<string, unknown>[];
+  providerMessages?: Record<string, unknown>[];
 }
 
 export interface GmailDraft {

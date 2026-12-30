@@ -200,7 +200,8 @@ a { color: var(--gold); }
 .switcher { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.4rem 1rem 0.7rem; }
 .switcher button { display: grid; justify-items: center; gap: 0.15rem; min-width: 58px; background: transparent; }
 .switcher button.on { outline: 2px solid var(--gold); }
-.switcher.compact { padding: 0.4rem 0; }
+.switcher.compact { padding: 0.4rem 0; justify-content: space-between; }
+.switcher.compact button { min-width: 0; flex: 1; }
 .messages { overflow: auto; padding: 4.4rem 1rem 1rem; display: grid; gap: 0.7rem; align-content: start; }
 .bubble {
   max-width: min(34rem, 86%); padding: 0.85rem 1rem; border-radius: 22px;
@@ -257,7 +258,7 @@ html.talk-open .mascot-layer { visibility: hidden; }
 }
 .active-dot { position: absolute; right: 4px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
 .mascot-menu {
-  position: absolute; right: 12px; bottom: 86px; width: min(320px, calc(100vw - 24px));
+  position: absolute; right: 12px; bottom: 86px; width: min(360px, calc(100vw - 24px));
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 0.8rem;
   pointer-events: auto; display: grid; gap: 0.45rem;
 }

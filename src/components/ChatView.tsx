@@ -299,6 +299,7 @@ export function ChatView({
         assistant.pendingDraft = result.draft;
         assistant.providerContents = result.providerContents;
         assistant.providerToolCalls = result.providerToolCalls;
+        assistant.providerMessages = result.providerMessages;
         const html = extractHtmlPage(assistant.content);
         if (html) {
           const page = await saveHtmlPage(chat.title || "Report", html);

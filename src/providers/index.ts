@@ -18,6 +18,7 @@ export interface RunChatResult {
   draft?: GmailDraft;
   providerContents?: { role: string; parts: Record<string, unknown>[] }[];
   providerToolCalls?: Record<string, unknown>[];
+  providerMessages?: Record<string, unknown>[];
 }
 
 export async function runChat(opts: {
@@ -57,7 +58,7 @@ export async function runChat(opts: {
     turn = await followTurn(opts.settings, req, turn, results);
   }
   if (turn.text && traces.length) opts.handlers.onText(turn.text);
-  return { text: turn.text, tools: traces, sources: turn.sources, draft, providerContents: turn.providerContents, providerToolCalls: turn.rawToolCalls };
+  return { text: turn.text, tools: traces, sources: turn.sources, draft, providerContents: turn.providerContents, providerToolCalls: turn.rawToolCalls, providerMessages: turn.providerMessages };
 }
 
 function toolHint(system: string, names: string[], local: boolean): string {

@@ -7,6 +7,7 @@ export interface ProviderTurn {
   rawParts?: Record<string, unknown>[];
   rawToolCalls?: Record<string, unknown>[];
   providerContents?: { role: string; parts: Record<string, unknown>[] }[];
+  providerMessages?: Record<string, unknown>[];
 }
 
 export interface ChatRequest {
@@ -16,6 +17,7 @@ export interface ChatRequest {
   stream: boolean;
   handlers?: StreamHandlers;
   geminiContents?: { role: string; parts: Record<string, unknown>[] }[];
+  openaiMessages?: Record<string, unknown>[];
 }
 
 export function dataUrlToBase64(dataUrl: string): { mimeType: string; data: string } {
