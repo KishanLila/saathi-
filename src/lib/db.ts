@@ -1,4 +1,5 @@
 import type { ChatThread } from "../types";
+import { migrateBotId } from "./bots";
 
 const DB_NAME = "lumen";
 const STORE = "chats";
@@ -49,7 +50,9 @@ export async function listChats(): Promise<ChatThread[]> {
     const tx = db.transaction(STORE, "readonly");
     const req = tx.objectStore(STORE).getAll();
     req.onsuccess = () => {
-      const rows = (req.result as ChatThread[]).sort((a, b) => b.updatedAt - a.updatedAt);
+      const rows = (req.result as ChatThread[])
+        .map((chat) => ({ ...chat, botId: migrateBotId(chat.botId || "saathi") }))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
       resolve(rows);
     };
     req.onerror = () => reject(req.error);

@@ -35,6 +35,11 @@ export function stripForSpeech(markdown: string): string {
 }
 
 const PITCH: Record<string, number> = {
+  raja: 1.05,
+  mira: 0.95,
+  pando: 1.2,
+  ullu: 1.1,
+  gaju: 0.88,
   nova: 1.05,
   mailo: 0.95,
   tika: 1.2,

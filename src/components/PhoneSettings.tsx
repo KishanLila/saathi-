@@ -97,10 +97,6 @@ export function PhoneSettings({
           <button className={`pill-switch ${settings.haptics ? "on" : ""}`} aria-label="Haptics" onClick={() => onToggle("haptics")} />
         </div>
         <div className="settings-row">
-          <span>Lite 2D mode</span>
-          <button className={`pill-switch ${settings.lite2d ? "on" : ""}`} aria-label="Lite 2D mode" onClick={() => onToggle("lite2d")} />
-        </div>
-        <div className="settings-row">
           <span>Roaming character</span>
           <button className={`pill-switch ${settings.helpersEnabled ? "on" : ""}`} aria-label="Roaming character" onClick={() => onToggle("helpersEnabled")} />
         </div>

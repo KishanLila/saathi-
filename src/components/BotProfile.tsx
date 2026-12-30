@@ -4,7 +4,9 @@ import { loadJobs, loadRoutines } from "../lib/github";
 import { loadLibraryIndex } from "../lib/library";
 import { loadSkillCache } from "../lib/skills";
 import { GEMINI_MODELS, GROQ_MODELS, WEBLLM_MODELS, XAI_MODELS } from "../lib/models";
-import { HELPERS } from "../mascots/cast";
+import { HELPERS, helperById } from "../mascots/cast";
+import { CHARACTER_EXPRESSIONS } from "../mascots/expressions";
+import { Avatar } from "../mascots/Avatar";
 import type { AppSettings, ProviderId } from "../types";
 import { BotFace } from "../mascots/Avatar";
 import { MemoryView } from "./MemoryView";
@@ -108,6 +110,14 @@ export function BotProfile({
         <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={96} />
         <h1>{bot.name}</h1>
         <button className="edit-pill" onClick={() => setEditing(true)}>Edit</button>
+      </div>
+      <div className="expression-row" aria-label={`${helperById(bot.characterId).name} expressions`}>
+        {CHARACTER_EXPRESSIONS[helperById(bot.characterId).id].map((item) => (
+          <button key={item.id} type="button">
+            <Avatar helper={helperById(bot.characterId)} size={64} expression={item.id} />
+            <span>{item.label}</span>
+          </button>
+        ))}
       </div>
       <div className="settings-card">
         <button className="settings-row icon-row" onClick={() => onOpen("jobs")}>

@@ -186,10 +186,6 @@ export function PhoneSettingsPage({
               {settings.accentMode === id && <span className="row-value">✓</span>}
             </button>
           ))}
-          <div className="settings-row">
-            <span>Lite 2D mode</span>
-            <button className={`pill-switch ${settings.lite2d ? "on" : ""}`} aria-label="Lite 2D mode" onClick={() => patch({ lite2d: !settings.lite2d })} />
-          </div>
           <label>Character size {settings.characterSize}
             <input type="range" min="40" max="96" step="2" value={settings.characterSize} onChange={(e) => patch({ characterSize: Number(e.target.value) })} />
           </label>
