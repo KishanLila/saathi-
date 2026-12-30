@@ -174,9 +174,11 @@ export function updateActor(actor: LoadedActor, dt: number) {
 
 export async function createStage(canvas: HTMLCanvasElement, alpha = true, bright = false) {
   const { THREE } = await loadThree();
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha, antialias: true, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha, antialias: true, powerPreference: "low-power", premultipliedAlpha: false });
+  if (!renderer.getContext()) throw new Error("WebGL is not available");
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x000000, 0);
+  canvas.style.background = "transparent";
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6a5a48, bright ? 1.85 : 1.15));
   const key = new THREE.DirectionalLight(0xffffff, bright ? 1.7 : 1.05);

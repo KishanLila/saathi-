@@ -1,11 +1,18 @@
 export const TARGET_FPS = 30;
 export const FRAME_MS = 1000 / TARGET_FPS;
 
+let webglProbe: boolean | null = null;
+
 export function webglAvailable(): boolean {
+  if (webglProbe !== null) return webglProbe;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    webglProbe = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return webglProbe;
   } catch {
+    webglProbe = false;
     return false;
   }
 }

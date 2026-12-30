@@ -38,7 +38,8 @@ import { deleteChat, listChats, saveChat } from "./lib/db";
 import { loadChallenges, loadParcels, loadResults } from "./lib/github";
 import { uid } from "./lib/ids";
 import type { LibraryFile } from "./lib/library";
-import { isNativeApp, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
+import { isNativeApp, overlayStatus, permissionsOnboarded, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
+import { PermissionBanner, PermissionSettings, PermissionWizard, criticalBannerSeen, markCriticalBannerSeen } from "./components/PermissionFlow";
 import { storeChatSummary } from "./lib/memory";
 import { loadSettings, saveSettings } from "./lib/settings";
 import { freeQuotaPercent } from "./lib/usage";
@@ -85,13 +86,17 @@ export function App() {
   const [detailsWidth, setDetailsWidth] = useState(340);
   const [dragBot, setDragBot] = useState("");
   const [signedGate, setSignedGate] = useState(() => needsSignIn());
+  const [permissionGate, setPermissionGate] = useState(() => isNativeApp() && !permissionsOnboarded());
+  const [permissionSettingsOpen, setPermissionSettingsOpen] = useState(false);
+  const [permissionBanner, setPermissionBanner] = useState(false);
   const [locked, setLocked] = useState(() => loadSettings().appLock);
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [activeChatId, setActiveChatId] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [, setLangTick] = useState(0);
 
-  const activeBot = botById(bots, settings.activeBotId);
+  const safeBots = bots.length ? bots : loadBots(settings.botName);
+  const activeBot = botById(safeBots, settings.activeBotId);
 
   useEffect(() => {
     const load = () => {
@@ -147,6 +152,13 @@ export function App() {
       window.removeEventListener("saathi-draft", take);
     };
   }, [tab]);
+
+  useEffect(() => {
+    if (!isNativeApp() || permissionGate || signedGate || !permissionsOnboarded() || criticalBannerSeen()) return;
+    void overlayStatus().then((status) => {
+      if (!status.overlayGranted || !status.notificationsGranted) setPermissionBanner(true);
+    }).catch(() => undefined);
+  }, [permissionGate, signedGate]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -438,8 +450,7 @@ export function App() {
               setSettingsTab("Vault");
               setSettingsOpen(true);
             } else if (id === "permissions") {
-              setSettingsTab("Permissions");
-              setSettingsOpen(true);
+              setPermissionSettingsOpen(true);
             } else if (id === "usage") {
               setSettingsTab("Usage");
               setSettingsOpen(true);
@@ -555,6 +566,26 @@ export function App() {
       <div className="app overlay-app">
         <main>{page}</main>
       </div>
+    );
+  }
+
+  if (permissionGate) {
+    return (
+      <PermissionWizard
+        settings={settings}
+        onSettings={setSettings}
+        onDone={() => setPermissionGate(false)}
+      />
+    );
+  }
+
+  if (permissionSettingsOpen) {
+    return (
+      <PermissionSettings
+        settings={settings}
+        onSettings={setSettings}
+        onClose={() => setPermissionSettingsOpen(false)}
+      />
     );
   }
 
@@ -706,8 +737,8 @@ export function App() {
           </div>
         )}
       </aside>
-      <div className={`shell-main ${tab === "chat" || tab === "settings" || tab === "profile" ? "immersive" : ""}`}>
-        {!(mobile && (tab === "chat" || tab === "settings" || tab === "profile")) && (
+      <div className={`shell-main ${tab === "chat" || tab === "settings" || tab === "profile" || tab === "home" ? "immersive" : ""}`}>
+        {!(mobile && (tab === "chat" || tab === "settings" || tab === "profile" || tab === "home")) && (
         <header className="topbar only-mobile">
           <button className="icon-btn" onClick={() => setHistoryOpen(true)} aria-label="Chat history">☰</button>
           <button className="topbar-title" onClick={() => { location.hash = tab === "chat" ? "#/profile" : tab === "home" ? "#/settings" : "#/chat"; }}>
@@ -821,7 +852,20 @@ export function App() {
           </div>
         </div>
       )}
-      {!settingsOpen && !detailsOpen && tab !== "settings" && tab !== "profile" && !isDesktopApp() && (
+      {permissionBanner && (
+        <PermissionBanner
+          onOpen={() => {
+            markCriticalBannerSeen();
+            setPermissionBanner(false);
+            setPermissionSettingsOpen(true);
+          }}
+          onDismiss={() => {
+            markCriticalBannerSeen();
+            setPermissionBanner(false);
+          }}
+        />
+      )}
+      {!settingsOpen && !detailsOpen && !mobile && tab !== "settings" && tab !== "profile" && tab !== "chat" && !isDesktopApp() && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}

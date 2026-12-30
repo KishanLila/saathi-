@@ -116,15 +116,23 @@ function upsertDevice(devices: LinkedDevice[], next: LinkedDevice): LinkedDevice
 }
 
 async function applyItem(item: SyncItem, passphrase: string): Promise<void> {
-  if (item.kind === "bots") saveBots(item.payload as SaathiBot[]);
+  if (item.kind === "bots") saveBots(Array.isArray(item.payload) ? item.payload as SaathiBot[] : loadBots());
   if (item.kind === "chats") {
     const payload = readChatPayload(item.payload);
     await replaceChats(payload.chats, payload.deleted);
   }
   if (item.kind === "settings") {
-    const remote = item.payload as AppSettings;
+    const remote = (item.payload || {}) as Partial<AppSettings>;
     const local = loadSettings();
-    saveSettings({ ...local, ...remote, githubToken: remote.githubToken || local.githubToken });
+    saveSettings({
+      ...local,
+      ...remote,
+      githubToken: remote.githubToken || local.githubToken,
+      models: { ...local.models, ...(remote.models || {}) },
+      keys: { ...local.keys, ...(remote.keys || {}) },
+      connectors: { ...local.connectors, ...(remote.connectors || {}) },
+      permissions: { ...local.permissions, ...(remote.permissions || {}) },
+    });
   }
   if (item.kind === "skills") saveSkillCache(item.payload as Skill[]);
   if (item.kind === "profile") saveProfile(item.payload as ProfileState);
@@ -141,19 +149,27 @@ async function applyItem(item: SyncItem, passphrase: string): Promise<void> {
   }
 }
 
-export async function syncAccount(settings: AppSettings, passphrase: string): Promise<string> {
+export async function syncAccount(
+  settings: AppSettings,
+  passphrase: string,
+  onProgress?: (message: string) => void,
+): Promise<string> {
   if (!settings.githubToken || !settings.githubOwner || !settings.githubRepo) {
     throw new Error("Add the GitHub token, username, and repository to sync.");
   }
   if (!passphrase.trim()) throw new Error("Enter the sync passphrase.");
   const account = loadAccount();
+  onProgress?.("Checking this device…");
   const locals = await localItems(settings, passphrase);
   for (const kind of KINDS) {
+    onProgress?.(`Syncing ${kind}…`);
     const local = locals.find((item) => item.kind === kind) || null;
     let remote: SyncItem | null = null;
     try {
       remote = await readRemote(settings, passphrase, kind);
-    } catch {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (/GitHub|403|401|404/.test(message)) throw err instanceof Error ? err : new Error(message);
       throw new Error("Could not decrypt sync files. Check the passphrase.");
     }
     if (kind === "chats" && local) {
@@ -189,6 +205,7 @@ export async function syncAccount(settings: AppSettings, passphrase: string): Pr
       await writeRemote(settings, passphrase, local);
     }
   }
+  onProgress?.("Finishing sign-in…");
   const devicesItem = await readRemote(settings, passphrase, "devices").catch(() => null);
   saveAccount({
     ...loadAccount(),

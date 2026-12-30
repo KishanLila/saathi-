@@ -7,6 +7,9 @@ export interface OverlayStatus {
   overlayGranted: boolean;
   notificationsGranted: boolean;
   micGranted: boolean;
+  cameraGranted: boolean;
+  exactAlarmsGranted: boolean;
+  batteryExempt: boolean;
 }
 
 interface LumenOverlayPlugin {
@@ -16,6 +19,10 @@ interface LumenOverlayPlugin {
   requestOverlay(): Promise<OverlayStatus>;
   requestNotifications(): Promise<OverlayStatus>;
   requestMic(): Promise<OverlayStatus>;
+  requestCamera(): Promise<OverlayStatus>;
+  requestExactAlarms(): Promise<OverlayStatus>;
+  requestBatteryExemption(): Promise<OverlayStatus>;
+  openAppSettings(): Promise<OverlayStatus>;
   sync(options: OverlayConfig): Promise<void>;
   showBubble(options: { title: string; body: string }): Promise<void>;
   scheduleAlarm(options: { id: string; title: string; body: string; at: number }): Promise<void>;
@@ -57,12 +64,12 @@ export function overlayConfig(settings: AppSettings): OverlayConfig {
 
 export async function overlayStatus(): Promise<OverlayStatus> {
   if (!isNativeApp()) {
-    return { native: false, running: false, overlayGranted: false, notificationsGranted: false, micGranted: false };
+    return { native: false, running: false, overlayGranted: false, notificationsGranted: false, micGranted: false, cameraGranted: false, exactAlarmsGranted: false, batteryExempt: false };
   }
   try {
     return await LumenOverlay.status();
   } catch {
-    return { native: true, running: false, overlayGranted: false, notificationsGranted: false, micGranted: false };
+    return { native: true, running: false, overlayGranted: false, notificationsGranted: false, micGranted: false, cameraGranted: false, exactAlarmsGranted: false, batteryExempt: false };
   }
 }
 
@@ -84,6 +91,32 @@ export async function requestNotificationPermission(): Promise<OverlayStatus> {
 
 export async function requestMicPermission(): Promise<OverlayStatus> {
   return LumenOverlay.requestMic();
+}
+
+export async function requestCameraPermission(): Promise<OverlayStatus> {
+  return LumenOverlay.requestCamera();
+}
+
+export async function requestExactAlarmPermission(): Promise<OverlayStatus> {
+  return LumenOverlay.requestExactAlarms();
+}
+
+export async function requestBatteryExemption(): Promise<OverlayStatus> {
+  return LumenOverlay.requestBatteryExemption();
+}
+
+export async function openAppSettings(): Promise<OverlayStatus> {
+  return LumenOverlay.openAppSettings();
+}
+
+const ONBOARD_KEY = "saathi.permissions.onboarded.v1";
+
+export function permissionsOnboarded(): boolean {
+  return localStorage.getItem(ONBOARD_KEY) === "1";
+}
+
+export function markPermissionsOnboarded(): void {
+  localStorage.setItem(ONBOARD_KEY, "1");
 }
 
 export async function syncOverlay(settings: AppSettings): Promise<void> {

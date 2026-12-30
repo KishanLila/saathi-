@@ -459,7 +459,11 @@ export function ChatView({
     <div className="chat-layout">
       <section className="chat-main">
         <header className="chat-float">
-          {phone && <button className="round-btn" onClick={() => onOpenHistory?.()} aria-label="Chat history">☰</button>}
+          {phone && (
+            <button className="round-btn" onClick={() => onOpenHistory?.()} aria-label="Chat history">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+            </button>
+          )}
           <button className="bot-pill" onClick={() => onOpenDetails?.()}>
             <BotFace
               name={bot?.name || helper.name}
@@ -471,7 +475,9 @@ export function ChatView({
             />
             <span>{bot?.name || helper.name}</span>
           </button>
-          <button className="round-btn" onClick={() => setTalk(true)} aria-label="Talk">☎</button>
+          <button className="round-btn" onClick={() => setTalk(true)} aria-label="Talk">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.2 3.8c.4-.4 1-.5 1.5-.3l2.1 1c.5.2.8.7.8 1.2v2c0 .4-.2.8-.5 1.1L9.8 10c.8 1.6 2.1 2.9 3.7 3.7l1.2-1.3c.3-.3.7-.5 1.1-.5h2c.5 0 1 .3 1.2.8l1 2.1c.2.5.1 1.1-.3 1.5l-1.3 1.3c-.4.4-1 .6-1.6.5C10.6 17.3 6.7 13.4 5.9 7.2c-.1-.6.1-1.2.5-1.6L7.2 3.8z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
+          </button>
         </header>
         {memoryChip && (
           <div className="memory-chip">
@@ -544,7 +550,7 @@ export function ChatView({
               <div key={message.id} className="msg-block">
                 {showStamp && <p className="chat-stamp">{stampLabel(message.createdAt)}</p>}
                 {activity ? (
-                  <p className="activity-row">{activity}</p>
+                  <p className="activity-row"><span className="row-icon">▣</span>{activity}</p>
                 ) : (
                   <article
                     className={`bubble ${message.role} ${message.error ? "error" : ""}`}
@@ -602,7 +608,7 @@ export function ChatView({
                   </article>
                 )}
                 {message.tools?.map((tool) => (
-                  <p key={tool.name + tool.result.slice(0, 12)} className="activity-row">{activityLabel(tool.name)}</p>
+                  <p key={tool.name + tool.result.slice(0, 12)} className="activity-row"><span className="row-icon">▣</span>{activityLabel(tool.name)}</p>
                 ))}
               </div>
             );
@@ -691,7 +697,7 @@ export function ChatView({
                 setInput(e.target.value);
                 setMentionOpen(/@([^\s@]*)$/.test(e.target.value));
               }}
-              placeholder={`Ask ${bot?.name || helper.name}`}
+              placeholder="Ask Saathi"
               rows={1}
               onKeyDown={(e) => {
                 if (settings.sendWithCtrlEnter) {
@@ -712,7 +718,9 @@ export function ChatView({
             ) : input.trim() || images.length || attachments.length ? (
               <button className="round-btn send-in" type="submit" aria-label="Send">↑</button>
             ) : (
-              <button className={`round-btn ${listening ? "on" : ""}`} type="button" onClick={() => void toggleMic()} aria-label="Mic">●</button>
+              <button className={`round-btn ${listening ? "on" : ""}`} type="button" onClick={() => void toggleMic()} aria-label="Mic">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+              </button>
             )}
           </div>
         </form>
@@ -723,7 +731,7 @@ export function ChatView({
 }
 
 function stampLabel(ms: number): string {
-  const time = new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const time = new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const day = new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const yesterdayDate = new Date(Date.now() - 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -734,6 +742,7 @@ function stampLabel(ms: number): string {
 
 function activityLabel(tool: string): string {
   const name = tool.toLowerCase();
+  if (name.includes("notify") || name.includes("message")) return "Messaged Saathi";
   if (name.includes("gmail") || name.includes("mail")) return "Checked Gmail";
   if (name.includes("calendar")) return "Checked Calendar";
   if (name.includes("drive")) return "Checked Drive";

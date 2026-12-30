@@ -20,7 +20,7 @@ function floorY() {
   const phone = document.documentElement.classList.contains("layout-phone");
   const overlay = document.documentElement.classList.contains("desktop-overlay") || document.documentElement.classList.contains("android-characters");
   if (overlay) return window.innerHeight - 28;
-  return window.innerHeight - (phone ? 118 : 108);
+  return window.innerHeight - (phone ? 168 : 108);
 }
 
 function roamBounds() {
@@ -46,7 +46,8 @@ export function MascotLayer({
   onAction: (helper: Helper, action: HelperAction) => void;
 }) {
   const helpers = useMemo(() => HELPERS.slice(0, Math.max(1, Math.min(5, count))), [count]);
-  const useLite = lite ?? liteCharacters(loadSettings().lite2d);
+  const [glFailed, setGlFailed] = useState(false);
+  const useLite = glFailed || (lite ?? liteCharacters(loadSettings().lite2d));
   const [menu, setMenu] = useState<Helper | null>(null);
   const [bubble, setBubble] = useState<{ id: string; text: string } | null>(null);
   const [paused, setPaused] = useState(false);
@@ -179,36 +180,49 @@ export function MascotLayer({
     if (!canvas) return;
     let stop = () => {};
     let cancelled = false;
+    let renderer: { dispose: () => void } | null = null;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      if (!cancelled) setGlFailed(true);
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
     void (async () => {
-      const stage = await createStage(canvas, true);
-      const actors = await Promise.all(helpers.map((helper) => createActor(helper.id)));
-      if (cancelled) {
-        stage.renderer.dispose();
-        return;
-      }
-      actors.forEach((actor) => stage.scene.add(actor.root));
-      stop = startFrameLoop((dt, time) => {
-        if (paused || document.hidden) return;
-        const width = canvas.clientWidth || window.innerWidth;
-        const height = canvas.clientHeight || window.innerHeight;
-        resizeStage(stage, width, height);
-        actors.forEach((actor) => {
-          const roamer = roamers.current.find((item) => item.id === actor.helper.id);
-          if (!roamer) return;
-          const mood = paused ? "sleep" : roamer.mood;
-          playMood(actor, mood);
-          const world = screenToWorld(width, height, roamer.x + 36, roamer.y);
-          const pose: ActorPose = { id: actor.helper.id, x: world.x, y: world.y, dir: roamer.dir, mood };
-          actor.root.scale.setScalar(window.innerWidth < 700 ? 40 : 58);
-          applyPose(actor, pose, time);
-          updateActor(actor, dt);
+      try {
+        const stage = await createStage(canvas, true);
+        renderer = stage.renderer;
+        const actors = await Promise.all(helpers.map((helper) => createActor(helper.id)));
+        if (cancelled) {
+          stage.renderer.dispose();
+          return;
+        }
+        actors.forEach((actor) => stage.scene.add(actor.root));
+        stop = startFrameLoop((dt, time) => {
+          if (paused || document.hidden) return;
+          const width = canvas.clientWidth || window.innerWidth;
+          const height = canvas.clientHeight || window.innerHeight;
+          resizeStage(stage, width, height);
+          actors.forEach((actor) => {
+            const roamer = roamers.current.find((item) => item.id === actor.helper.id);
+            if (!roamer) return;
+            const mood = paused ? "sleep" : roamer.mood;
+            playMood(actor, mood);
+            const world = screenToWorld(width, height, roamer.x + 36, roamer.y);
+            const pose: ActorPose = { id: actor.helper.id, x: world.x, y: world.y, dir: roamer.dir, mood };
+            actor.root.scale.setScalar(window.innerWidth < 700 ? 40 : 58);
+            applyPose(actor, pose, time);
+            updateActor(actor, dt);
+          });
+          stage.renderer.render(stage.scene, stage.camera);
         });
-        stage.renderer.render(stage.scene, stage.camera);
-      });
+      } catch {
+        if (!cancelled) setGlFailed(true);
+      }
     })();
     return () => {
       cancelled = true;
       stop();
+      renderer?.dispose();
+      canvas.removeEventListener("webglcontextlost", onLost);
     };
   }, [enabled, useLite, helpers, paused]);
 

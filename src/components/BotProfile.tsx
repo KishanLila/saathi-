@@ -77,10 +77,16 @@ export function BotProfile({
     <div className={`bot-profile ${phone ? "phone-sheet" : "desktop-profile"}`}>
       {phone && (
         <header className="profile-top">
-          <button className="round-btn" onClick={onBack} aria-label="Back">‹</button>
+          <button className="round-btn" onClick={onBack} aria-label="Back">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </button>
           <div className="profile-top-actions">
-            <button className="round-btn" onClick={() => setShare(true)} aria-label="Share bot">⤴</button>
-            <button className="round-btn" onClick={() => setMore((v) => !v)} aria-label="More">···</button>
+            <button className="round-btn" onClick={() => setShare(true)} aria-label="Share bot">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 8l4-4 4 4M6 14v4a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </button>
+            <button className="round-btn" onClick={() => setMore((v) => !v)} aria-label="More">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>
+            </button>
           </div>
         </header>
       )}
@@ -99,7 +105,7 @@ export function BotProfile({
         </div>
       )}
       <div className="profile-hero">
-        <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={88} />
+        <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={96} />
         <h1>{bot.name}</h1>
         <button className="edit-pill" onClick={() => setEditing(true)}>Edit</button>
       </div>
@@ -136,11 +142,6 @@ export function BotProfile({
           <span className="row-value">{routinesOn} on</span>
           <span className="chevron">›</span>
         </button>
-        <button className="settings-row icon-row" onClick={() => onOpen("add-routine")}>
-          <span className="row-icon">＋</span>
-          <span>Add routine</span>
-          <span className="chevron">›</span>
-        </button>
         <button className="settings-row icon-row" onClick={() => onOpen("skills")}>
           <span className="row-icon">✦</span>
           <span>Skills</span>
@@ -148,13 +149,12 @@ export function BotProfile({
           <span className="chevron">›</span>
         </button>
       </div>
-      <p className="settings-kicker">Proactive</p>
       <div className="settings-card">
         <div className="settings-row">
-          <span>Speak replies by default</span>
+          <span>Interactive by default</span>
           <button
             className={`pill-switch ${bot.speakByDefault ? "on" : ""}`}
-            aria-label="Speak replies by default"
+            aria-label="Interactive by default"
             onClick={() => onBot({ ...bot, speakByDefault: !bot.speakByDefault })}
           />
         </div>

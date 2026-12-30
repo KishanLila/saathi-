@@ -64,6 +64,15 @@ export function parseReminder(text: string, now = new Date()): { title: string; 
 }
 
 export async function ensureNotifyPermission(): Promise<boolean> {
+  try {
+    const { isNativeApp, requestNotificationPermission } = await import("./native");
+    if (isNativeApp()) {
+      const status = await requestNotificationPermission();
+      return status.notificationsGranted;
+    }
+  } catch {
+    /* fall through to the browser prompt */
+  }
   if (!("Notification" in window)) return false;
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
