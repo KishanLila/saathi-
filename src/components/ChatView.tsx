@@ -461,7 +461,7 @@ export function ChatView({
         <header className="chat-float">
           {phone && (
             <button className="round-btn" onClick={() => onOpenHistory?.()} aria-label="Chat history">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>
             </button>
           )}
           <button className="bot-pill" onClick={() => onOpenDetails?.()}>
@@ -469,14 +469,14 @@ export function ChatView({
               name={bot?.name || helper.name}
               avatar={bot?.avatar || (bot?.main === false ? "" : settings.botAvatar)}
               characterId={bot?.characterId || helper.id}
-              size={28}
+              size={32}
               mood={moodFromChat(mood)}
               lite={settings.lite2d}
             />
             <span>{bot?.name || helper.name}</span>
           </button>
           <button className="round-btn" onClick={() => setTalk(true)} aria-label="Talk">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.2 3.8c.4-.4 1-.5 1.5-.3l2.1 1c.5.2.8.7.8 1.2v2c0 .4-.2.8-.5 1.1L9.8 10c.8 1.6 2.1 2.9 3.7 3.7l1.2-1.3c.3-.3.7-.5 1.1-.5h2c.5 0 1 .3 1.2.8l1 2.1c.2.5.1 1.1-.3 1.5l-1.3 1.3c-.4.4-1 .6-1.6.5C10.6 17.3 6.7 13.4 5.9 7.2c-.1-.6.1-1.2.5-1.6L7.2 3.8z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.2 3.8c.4-.4 1-.5 1.5-.3l2.1 1c.5.2.8.7.8 1.2v2c0 .4-.2.8-.5 1.1L9.8 10c.8 1.6 2.1 2.9 3.7 3.7l1.2-1.3c.3-.3.7-.5 1.1-.5h2c.5 0 1 .3 1.2.8l1 2.1c.2.5.1 1.1-.3 1.5l-1.3 1.3c-.4.4-1 .6-1.6.5C10.6 17.3 6.7 13.4 5.9 7.2c-.1-.6.1-1.2.5-1.6L7.2 3.8z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/></svg>
           </button>
         </header>
         {memoryChip && (
@@ -550,8 +550,8 @@ export function ChatView({
               <div key={message.id} className="msg-block">
                 {showStamp && <p className="chat-stamp">{stampLabel(message.createdAt)}</p>}
                 {activity ? (
-                  <p className="activity-row"><span className="row-icon">▣</span>{activity}</p>
-                ) : (
+                  <p className="activity-row"><ActivityIcon />{activity}</p>
+                ) : message.content || message.images?.length || message.attachments?.length || message.pendingDraft || (busy && message.role === "assistant") ? (
                   <article
                     className={`bubble ${message.role} ${message.error ? "error" : ""}`}
                     onClick={() => setOpenMessage((id) => (id === message.id ? "" : message.id))}
@@ -606,9 +606,9 @@ export function ChatView({
                       </div>
                     )}
                   </article>
-                )}
+                ) : null}
                 {message.tools?.map((tool) => (
-                  <p key={tool.name + tool.result.slice(0, 12)} className="activity-row"><span className="row-icon">▣</span>{activityLabel(tool.name)}</p>
+                  <p key={tool.name + tool.result.slice(0, 12)} className="activity-row"><ActivityIcon />{activityLabel(tool.name)}</p>
                 ))}
               </div>
             );
@@ -719,7 +719,7 @@ export function ChatView({
               <button className="round-btn send-in" type="submit" aria-label="Send">↑</button>
             ) : (
               <button className={`round-btn ${listening ? "on" : ""}`} type="button" onClick={() => void toggleMic()} aria-label="Mic">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
               </button>
             )}
           </div>
@@ -738,6 +738,14 @@ function stampLabel(ms: number): string {
   if (day === today) return `Today ${time}`;
   if (day === yesterdayDate) return `Yesterday ${time}`;
   return `${new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} ${time}`;
+}
+
+function ActivityIcon() {
+  return (
+    <svg className="activity-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 6.5h14v9H9l-4 3v-12z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function activityLabel(tool: string): string {

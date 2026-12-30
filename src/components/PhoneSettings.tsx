@@ -1,9 +1,16 @@
 import { useState } from "react";
+import { loadProfile } from "../lib/profile";
 import type { AppSettings } from "../types";
+
+function accountName(settings: AppSettings): string {
+  const fromAbout = loadProfile().fields.find((field) => field.key === "Name")?.value.trim();
+  return fromAbout || settings.displayName;
+}
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] || "S") + (parts[1]?.[0] || "")).toUpperCase();
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return (parts[0] || "Sa").slice(0, 2).toUpperCase();
 }
 
 function themeLabel(theme: AppSettings["theme"]): string {
@@ -34,9 +41,12 @@ export function PhoneSettings({
   onToggle: (key: "notificationsOn" | "haptics" | "dataSharing" | "appLock" | "lite2d") => void;
 }) {
   const [sheet, setSheet] = useState<"sharing" | "passkeys" | "">("");
+  const name = accountName(settings);
   return (
     <div className="phone-sheet">
-      <button className="round-btn sheet-close" onClick={onClose} aria-label="Close">×</button>
+      <button className="round-btn sheet-close" onClick={onClose} aria-label="Close">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>
+      </button>
       <button className="settings-card promo-card" onClick={() => onOpen("keys")}>
         <span className="promo-icon">✦</span>
         <span>
@@ -47,9 +57,9 @@ export function PhoneSettings({
       </button>
       <div className="settings-card">
         <button className="settings-row account-row" onClick={() => onOpen("account")}>
-          <span className="initials">{initials(settings.displayName)}</span>
+          <span className="initials">{initials(name)}</span>
           <span>
-            <strong>{settings.displayName}</strong>
+            <strong>{name}</strong>
             <em>{settings.githubOwner || "Add your GitHub username"}</em>
           </span>
           <span className="chevron">›</span>

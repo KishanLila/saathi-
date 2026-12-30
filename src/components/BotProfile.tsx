@@ -78,11 +78,11 @@ export function BotProfile({
       {phone && (
         <header className="profile-top">
           <button className="round-btn" onClick={onBack} aria-label="Back">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/></svg>
           </button>
           <div className="profile-top-actions">
             <button className="round-btn" onClick={() => setShare(true)} aria-label="Share bot">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 8l4-4 4 4M6 14v4a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10M8 8l4-4 4 4M6 14v4a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </button>
             <button className="round-btn" onClick={() => setMore((v) => !v)} aria-label="More">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>
@@ -111,19 +111,19 @@ export function BotProfile({
       </div>
       <div className="settings-card">
         <button className="settings-row icon-row" onClick={() => onOpen("jobs")}>
-          <span className="row-icon">⌘</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
           <span>Background jobs</span>
           <span className="row-value">{jobsWorking ? `${jobsWorking} working` : "0 working"}</span>
           <span className="chevron">›</span>
         </button>
         <button className="settings-row icon-row" onClick={() => onOpen("library")}>
-          <span className="row-icon">▤</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h6l2 2h8v9H4V8z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></span>
           <span>Library</span>
           <span className="row-value">{libraryCount || ""}</span>
           <span className="chevron">›</span>
         </button>
         <button className="settings-row icon-row" onClick={() => onOpen("computer")}>
-          <span className="row-icon">▣</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><path d="M8 19h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></span>
           <span>Computer</span>
           <span className="row-value">{computer}</span>
           <span className="chevron">›</span>
@@ -132,18 +132,18 @@ export function BotProfile({
       <p className="settings-kicker">Configure bot</p>
       <div className="settings-card">
         <button className="settings-row icon-row" onClick={() => onOpen("telegram")}>
-          <span className="row-icon">✈</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 4 10 14M21 4l-7 16-3-7-7-3 17-6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></span>
           <span>Add to Telegram</span>
           <span className="chevron">›</span>
         </button>
         <button className="settings-row icon-row" onClick={() => onOpen("routines")}>
-          <span className="row-icon">◷</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8"/><path d="M12 8v4.5l3 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></span>
           <span>Routines</span>
           <span className="row-value">{routinesOn} on</span>
           <span className="chevron">›</span>
         </button>
         <button className="settings-row icon-row" onClick={() => onOpen("skills")}>
-          <span className="row-icon">✦</span>
+          <span className="row-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h6.5A2.5 2.5 0 0 1 14 8v11H7.5A2.5 2.5 0 0 0 5 21.5V5.5zM19 5.5h-6.5A2.5 2.5 0 0 0 10 8v11h6.5A2.5 2.5 0 0 1 19 21.5V5.5z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></span>
           <span>Skills</span>
           <span className="row-value">{skillLabel}</span>
           <span className="chevron">›</span>
