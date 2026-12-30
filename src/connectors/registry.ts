@@ -5,6 +5,8 @@ import { findSkill, loadSkillCache } from "../lib/skills";
 import { proposeMemory } from "../lib/profile";
 import { derivSnapshot } from "../lib/deriv";
 import { fetchCrypto, fetchForex, fetchStockFromBrowser, yahooSymbol } from "../lib/markets";
+import { saveHtmlPage } from "../lib/pages";
+import { searchPastChats } from "../lib/memory";
 
 export interface ConnectorResult {
   text: string;
@@ -389,6 +391,27 @@ const TOOLS: Record<string, { spec: ToolSpec; enabled: (s: AppSettings) => boole
       const open = snap.contracts.map((c) => `${c.contract_id} ${c.contract_type || ""} ${c.underlying_symbol || ""}`).join("\n") || "No open contracts.";
       return { text: `Deriv ${snap.loginid}: ${snap.balance} ${snap.currency}\n${open}\nRead-only. No trade was placed.` };
     },
+  },
+  save_page: {
+    spec: {
+      name: "save_page",
+      description: "Save a simple HTML report page into the Library Pages folder.",
+      parameters: { type: "object", properties: { title: { type: "string" }, html: { type: "string" } }, required: ["title", "html"] },
+    },
+    enabled: () => true,
+    run: async (args) => {
+      const file = await saveHtmlPage(str(args, "title", "Report"), str(args, "html"));
+      return { text: `Saved page ${file.name} in Library / Pages.` };
+    },
+  },
+  search_past_chats: {
+    spec: {
+      name: "search_past_chats",
+      description: "Search past chats and stored chat summaries. Use this to recall what was discussed before.",
+      parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    },
+    enabled: (s) => s.chatHistoryRecall !== false,
+    run: async (args, settings) => ({ text: await searchPastChats(str(args, "query"), settings) }),
   },
   load_skill: {
     spec: {

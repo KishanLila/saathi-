@@ -15,8 +15,9 @@ export function profilePrompt(state, audience = "jobs") {
     lines.push(`${field.key}: ${String(field.value).trim()}`);
   }
   if (String(state.notes || "").trim() && visible(state.notesShare, audience)) lines.push(`Notes: ${String(state.notes).trim()}`);
-  for (const memory of state.memories || []) {
-    if (!visible(memory.share, audience)) continue;
+  const memories = (state.memories || []).filter((memory) => visible(memory.share, audience));
+  const ranked = memories.length > 12 ? memories.filter((memory) => memory.pinned).concat(memories.filter((memory) => !memory.pinned)).slice(0, 12) : memories;
+  for (const memory of ranked) {
     lines.push(`Remembered: ${memory.text}`);
   }
   if (!lines.length) return "";

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { captureDesktopScreen, isDesktopApp } from "../lib/desktop";
 import { captureScreen, isNativeApp } from "../lib/native";
 import { speakText } from "../lib/voice";
 import { runChat } from "../providers";
@@ -22,24 +23,33 @@ export function ScreenView({ settings }: { settings: AppSettings }) {
     <div className="page">
       <h1>Screen helper</h1>
       <p className="muted">
-        On the Android APK, Saathi asks for the system screen-capture permission each session. It does not keep the screenshot unless you save it.
-        A website cannot read other apps.
+        On the Android APK, Saathi asks for the system screen-capture permission each session. On the Windows app, the browser asks you to share a screen. It does not keep the screenshot unless you save it.
       </p>
       <section className="card">
         <button
           className="primary"
           onClick={() => {
-            if (!isNativeApp()) {
-              setStatus("Install the Saathi APK to capture the phone screen. On this device you can upload a screenshot instead.");
+            if (isNativeApp()) {
+              setStatus("Waiting for the Android capture permission…");
+              void captureScreen()
+                .then((dataUrl) => {
+                  setShot(dataUrl);
+                  setStatus("Screen captured for this session.");
+                })
+                .catch((err) => setStatus(err instanceof Error ? err.message : String(err)));
               return;
             }
-            setStatus("Waiting for the Android capture permission…");
-            void captureScreen()
-              .then((dataUrl) => {
-                setShot(dataUrl);
-                setStatus("Screen captured for this session.");
-              })
-              .catch((err) => setStatus(err instanceof Error ? err.message : String(err)));
+            if (isDesktopApp() || typeof navigator.mediaDevices?.getDisplayMedia === "function") {
+              setStatus("Choose the screen you want to share…");
+              void captureDesktopScreen()
+                .then((dataUrl) => {
+                  setShot(dataUrl);
+                  setStatus("Screen captured for this session.");
+                })
+                .catch((err) => setStatus(err instanceof Error ? err.message : String(err)));
+              return;
+            }
+            setStatus("Upload a screenshot on this device.");
           }}
         >
           Capture current screen

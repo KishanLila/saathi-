@@ -18,6 +18,11 @@ export interface MemoryItem {
   text: string;
   share: ShareMode;
   createdAt: string;
+  updatedAt?: string;
+  pinned?: boolean;
+  category?: string;
+  botId?: string;
+  embedding?: number[];
 }
 
 export interface MemoryProposal {
@@ -86,6 +91,9 @@ export function loadProfile(): ProfileState {
 
 export function saveProfile(state: ProfileState): void {
   localStorage.setItem(KEY, JSON.stringify(state));
+  const meta = JSON.parse(localStorage.getItem("saathi.sync.meta.v1") || "{}") as Record<string, number>;
+  meta.profile = Date.now();
+  localStorage.setItem("saathi.sync.meta.v1", JSON.stringify(meta));
   window.dispatchEvent(new Event("lumen-profile"));
 }
 
@@ -95,23 +103,25 @@ function visible(share: ShareMode, audience: "chat" | "jobs"): boolean {
   return share === "ai" || share === "jobs";
 }
 
-export function profilePrompt(state: ProfileState, audience: "chat" | "jobs"): string {
+export function profilePrompt(state: ProfileState, audience: "chat" | "jobs", includeMemories = true): string {
   const lines: string[] = [];
   for (const field of state.fields) {
     if (!field.value.trim() || !visible(field.share, audience)) continue;
     lines.push(`${field.key}: ${field.value.trim()}`);
   }
   if (state.notes.trim() && visible(state.notesShare, audience)) lines.push(`Notes: ${state.notes.trim()}`);
-  for (const memory of state.memories) {
-    if (!visible(memory.share, audience)) continue;
-    lines.push(`Remembered: ${memory.text}`);
+  if (includeMemories) {
+    for (const memory of state.memories) {
+      if (!visible(memory.share, audience)) continue;
+      lines.push(`Remembered: ${memory.text}`);
+    }
   }
   if (!lines.length) return "";
   return `About the user (use this to personalise replies, sign messages with their name when useful, and match their writing style):\n${lines.join("\n")}`;
 }
 
 export function chatProfilePrompt(): string {
-  return profilePrompt(loadProfile(), "chat");
+  return profilePrompt(loadProfile(), "chat", false);
 }
 
 export function proposeMemory(text: string): MemoryProposal {
@@ -145,5 +155,5 @@ export async function loadProfileFromRepo(settings: AppSettings): Promise<Profil
 
 export function botIdentity(settings: AppSettings): string {
   const name = settings.botName.trim() || "Saathi";
-  return `You are ${name}, the user's personal companion assistant. Helpers such as Nova, Mailo, Tika, Scout, Bolt, and Pixel keep their own names. If a lasting personal fact appears, call propose_memory and ask the user to approve it. Never store secrets the user marked private.`;
+  return `You are ${name}, the user's personal companion assistant. Helpers such as Nova, Mailo, Tika, Scout, Bolt, and Pixel keep their own names. If the user says remember or forget, that is already handled. If a lasting personal fact appears without that command, call propose_memory and ask the user to approve it. Use search_past_chats when an earlier conversation may matter. Never store secrets the user marked private.`;
 }

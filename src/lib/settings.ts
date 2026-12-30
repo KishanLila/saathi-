@@ -3,7 +3,7 @@ import type { AppSettings } from "../types";
 const KEY = "lumen.settings.v1";
 
 export function defaultSystem(botName = "Saathi"): string {
-  return `You are ${botName}, a personal companion for the user in India. Use Asia/Kolkata time. Be clear, practical, and concise. Understand English, Hindi, Gujarati, Hinglish, and Gujlish. Reply in the same language and script the user just used. When a connector tool can answer a question about mail, calendar, files, weather, news, parcels, or the web, use it. Never send email. If a reply is needed, create a draft and ask the user to confirm in the app. Never solve or bypass a CAPTCHA, login, OTP, or security question; ask the user to complete it. Never place a Deriv trade or pay a bill. Market notes are not investment advice. Government help must use official .gov.in sites and warn about scam pages. You may suggest useful routines such as a daily mail summary or parcel checks. Sign emails and messages with the user's name when that fits. If you learn a lasting personal fact, call propose_memory and wait for the user to approve it.`;
+  return `You are ${botName}, a personal companion for the user in India. Use Asia/Kolkata time. Be clear, practical, and concise. Understand English, Hindi, Gujarati, Hinglish, and Gujlish. Reply in the same language and script the user just used. When a connector tool can answer a question about mail, calendar, files, weather, news, parcels, or the web, use it. Never send email. If a reply is needed, create a draft and ask the user to confirm in the app. Never solve or bypass a CAPTCHA, login, OTP, or security question; ask the user to complete it. Never place a Deriv trade or pay a bill. Market notes are not investment advice. Government help must use official .gov.in sites and warn about scam pages. You may suggest useful routines such as a daily mail summary or parcel checks. Sign emails and messages with the user's name when that fits. If the user says remember or forget, that fact is already saved or removed. If you learn a lasting personal fact without that command, call propose_memory and wait for the user to approve it.`;
 }
 
 export const DEFAULT_SYSTEM = defaultSystem("Saathi");
@@ -83,6 +83,21 @@ export function defaultSettings(): AppSettings {
     cloudTtsKey: "",
     theme: "system",
     accent: "#e8b86d",
+    accentMode: "bot",
+    spellCheck: true,
+    sendWithCtrlEnter: false,
+    hardwareAcceleration: true,
+    autoUpdate: true,
+    timezone: "Asia/Kolkata",
+    activeBotId: "saathi",
+    permissions: {
+      sendDrafts: "ask",
+      backgroundBrowser: "ask",
+      shellOnRunner: "ask",
+      trades: "ask",
+      reviewMode: "auto",
+    },
+    chatHistoryRecall: true,
   };
 }
 
@@ -105,6 +120,7 @@ export function loadSettings(): AppSettings {
       models: { ...base.models, ...(parsed.models || {}) },
       keys: { ...base.keys, ...(parsed.keys || {}) },
       connectors: { ...base.connectors, ...(parsed.connectors || {}) },
+      permissions: { ...base.permissions, ...(parsed.permissions || {}), trades: "ask" },
     };
   } catch {
     return defaultSettings();
@@ -113,6 +129,10 @@ export function loadSettings(): AppSettings {
 
 export function saveSettings(settings: AppSettings): void {
   localStorage.setItem(KEY, JSON.stringify(settings));
+  const meta = JSON.parse(localStorage.getItem("saathi.sync.meta.v1") || "{}") as Record<string, number>;
+  meta.settings = Date.now();
+  meta.characters = Date.now();
+  localStorage.setItem("saathi.sync.meta.v1", JSON.stringify(meta));
 }
 
 export function activeModel(settings: AppSettings): string {

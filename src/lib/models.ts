@@ -16,9 +16,9 @@ export const GROQ_MODELS = [
 ];
 
 export const XAI_MODELS = [
-  { id: "grok-4.7", label: "Grok 4.7 (paid, vision)" },
-  { id: "grok-4.6", label: "Grok 4.6 (paid, vision)" },
-  { id: "grok-4.5", label: "Grok 4.5 (paid, vision)" },
+  { id: "grok-4.7", label: "Cloud model 4.7 (paid, vision)" },
+  { id: "grok-4.6", label: "Cloud model 4.6 (paid, vision)" },
+  { id: "grok-4.5", label: "Cloud model 4.5 (paid, vision)" },
 ];
 
 export const WEBLLM_MODELS = [

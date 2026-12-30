@@ -13,6 +13,7 @@ import {
 } from "../lib/profile";
 import { uid } from "../lib/ids";
 import type { AppSettings } from "../types";
+import { MemoryView } from "./MemoryView";
 
 const SHARE_LABEL: Record<ShareMode, string> = {
   ai: "Share with AI",
@@ -23,7 +24,6 @@ const SHARE_LABEL: Record<ShareMode, string> = {
 export function AboutMeView({ settings }: { settings: AppSettings }) {
   const [profile, setProfile] = useState<ProfileState>(() => loadProfile());
   const [status, setStatus] = useState("");
-  const [draftMemory, setDraftMemory] = useState("");
 
   useEffect(() => {
     const onChange = () => setProfile(loadProfile());
@@ -113,51 +113,7 @@ export function AboutMeView({ settings }: { settings: AppSettings }) {
         {!profile.proposals.some((p) => p.status === "pending") && <p className="hint">No memories waiting for approval.</p>}
       </section>
 
-      <section className="card">
-        <h2>Memory</h2>
-        <label>
-          Add a memory
-          <input value={draftMemory} onChange={(e) => setDraftMemory(e.target.value)} placeholder="Something Saathi should remember" />
-        </label>
-        <button
-          className="primary"
-          onClick={() => {
-            if (!draftMemory.trim()) return;
-            commit({
-              ...profile,
-              memories: [{ id: uid("mem"), text: draftMemory.trim(), share: "ai", createdAt: new Date().toISOString() }, ...profile.memories],
-            });
-            setDraftMemory("");
-          }}
-        >
-          Save memory
-        </button>
-        {profile.memories.map((memory) => (
-          <div key={memory.id} className="profile-row">
-            <label>
-              Fact
-              <input
-                value={memory.text}
-                onChange={(e) => commit({ ...profile, memories: profile.memories.map((m) => (m.id === memory.id ? { ...m, text: e.target.value } : m)) })}
-              />
-            </label>
-            <label>
-              Sharing
-              <select
-                value={memory.share}
-                onChange={(e) =>
-                  commit({ ...profile, memories: profile.memories.map((m) => (m.id === memory.id ? { ...m, share: e.target.value as ShareMode } : m)) })
-                }
-              >
-                <option value="ai">{SHARE_LABEL.ai}</option>
-                <option value="jobs">{SHARE_LABEL.jobs}</option>
-                <option value="never">{SHARE_LABEL.never}</option>
-              </select>
-            </label>
-            <button onClick={() => commit({ ...profile, memories: profile.memories.filter((m) => m.id !== memory.id) })}>Delete</button>
-          </div>
-        ))}
-      </section>
+      <MemoryView />
 
       <section className="card">
         <h2>Encrypted GitHub sync</h2>

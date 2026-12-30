@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { AboutMeView } from "./components/AboutMeView";
 import { ActivityView } from "./components/ActivityView";
 import { BillsView } from "./components/BillsView";
+import { ChatHistory } from "./components/ChatHistory";
 import { ChatView } from "./components/ChatView";
-import { ConnectorsView } from "./components/ConnectorsView";
+import { DesktopOverlay } from "./components/DesktopOverlay";
+import { DetailsPane } from "./components/DetailsPane";
 import { GovtView } from "./components/GovtView";
 import { LibraryView } from "./components/LibraryView";
 import { MarketsView } from "./components/MarketsView";
@@ -13,54 +15,110 @@ import { OccasionsView } from "./components/OccasionsView";
 import { OverlayChat } from "./components/OverlayChat";
 import { OverlaySetup } from "./components/OverlaySetup";
 import { ParcelsView } from "./components/ParcelsView";
+import { PhoneBotProfile } from "./components/PhoneBotProfile";
+import { PhoneHome } from "./components/PhoneHome";
+import { PhoneSettings } from "./components/PhoneSettings";
+import { PluginsPage } from "./components/PluginsPage";
 import { PricesView } from "./components/PricesView";
 import { RoutinesView } from "./components/RoutinesView";
 import { ScannerView } from "./components/ScannerView";
 import { ScreenView } from "./components/ScreenView";
-import { SettingsView } from "./components/SettingsView";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { SignInView } from "./components/SignInView";
 import { SkillsView } from "./components/SkillsView";
 import { StudyView } from "./components/StudyView";
 import { TrainsView } from "./components/TrainsView";
 import { WhatsAppView } from "./components/WhatsAppView";
+import { loadAccount, needsSignIn } from "./lib/account";
+import { botById, createBot, hiddenBots, loadBots, patchBot, saveBots, visibleBots, type SaathiBot } from "./lib/bots";
+import { isDesktopApp, notifyDesktop } from "./lib/desktop";
 import { emitHelperEvent } from "./lib/events";
+import { deleteChat, listChats, saveChat } from "./lib/db";
 import { loadChallenges, loadParcels, loadResults } from "./lib/github";
-import { t } from "./lib/i18n";
+import { uid } from "./lib/ids";
 import type { LibraryFile } from "./lib/library";
 import { isNativeApp, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
+import { storeChatSummary } from "./lib/memory";
 import { loadSettings, saveSettings } from "./lib/settings";
+import { syncAccount } from "./lib/sync";
 import { applyTheme } from "./lib/theme";
 import { Logo } from "./components/Logo";
 import { MascotLayer } from "./mascots/MascotLayer";
 import type { Helper, HelperAction } from "./mascots/cast";
-import type { AppSettings } from "./types";
-
-const TABS = [
-  { id: "chat", hash: "#/chat" },
-  { id: "routines", hash: "#/routines" },
-  { id: "skills", hash: "#/skills" },
-  { id: "library", hash: "#/library" },
-  { id: "connectors", hash: "#/connectors" },
-  { id: "parcels", hash: "#/parcels" },
-  { id: "more", hash: "#/more" },
-  { id: "about", hash: "#/about" },
-  { id: "settings", hash: "#/settings" },
-] as const;
+import type { AppSettings, ChatThread } from "./types";
 
 const MORE = ["markets", "trains", "notes", "study", "govt", "bills", "prices", "scan", "whatsapp", "occasions", "screen"];
+const PAGES = ["chat", "home", "plugins", "connectors", "skills", "library", "routines", "parcels", "more", "about", "settings", "activity", "profile", ...MORE];
 
 function currentTab(): string {
-  const hash = location.hash.replace("#/", "") || "chat";
-  if (hash.startsWith("overlay") || hash === "activity" || MORE.includes(hash)) return hash;
-  return TABS.some((item) => item.id === hash) ? hash : "chat";
+  const hash = location.hash.replace("#/", "") || "";
+  if (hash.startsWith("overlay") || hash === "desktop-overlay") return hash;
+  if (!hash) return window.matchMedia("(max-width: 900px)").matches ? "home" : "chat";
+  return PAGES.includes(hash) ? hash : "chat";
 }
 
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [bots, setBots] = useState<SaathiBot[]>(() => loadBots(loadSettings().botName));
   const [tab, setTab] = useState(currentTab);
   const [draft, setDraft] = useState("");
   const [attach, setAttach] = useState<LibraryFile | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"General" | "Account" | "Usage" | "Bot" | "Permissions" | "Vault">("General");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [botMenu, setBotMenu] = useState<{ bot: SaathiBot; x: number; y: number } | null>(null);
+  const [compact, setCompact] = useState(false);
+  const [jump, setJump] = useState(false);
+  const [query, setQuery] = useState("");
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 900px)").matches);
+  const [signedGate, setSignedGate] = useState(() => needsSignIn());
+  const [chats, setChats] = useState<ChatThread[]>([]);
+  const [activeChatId, setActiveChatId] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [, setLangTick] = useState(0);
+
+  const activeBot = botById(bots, settings.activeBotId);
+
+  useEffect(() => {
+    const load = () => {
+      void listChats().then((rows) => {
+        setChats(rows);
+        setActiveChatId((current) => {
+          const botId = settings.activeBotId || "saathi";
+          if (current && rows.some((chat) => chat.id === current && (chat.botId || "saathi") === botId)) return current;
+          return rows.find((chat) => (chat.botId || "saathi") === botId && !chat.archived)?.id || "";
+        });
+      });
+    };
+    load();
+    window.addEventListener("saathi-chats", load);
+    window.addEventListener("saathi-synced", load);
+    return () => {
+      window.removeEventListener("saathi-chats", load);
+      window.removeEventListener("saathi-synced", load);
+    };
+  }, [settings.activeBotId]);
+
+  useEffect(() => {
+    let startX = 0;
+    const onStart = (event: TouchEvent) => {
+      startX = event.touches[0]?.clientX || 0;
+    };
+    const onEnd = (event: TouchEvent) => {
+      const endX = event.changedTouches[0]?.clientX || 0;
+      if (startX < 28 && endX - startX > 60) setHistoryOpen(true);
+      if (historyOpen && startX - endX > 60) setHistoryOpen(false);
+    };
+    window.addEventListener("touchstart", onStart);
+    window.addEventListener("touchend", onEnd);
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
+    };
+  }, [historyOpen]);
 
   useEffect(() => {
     saveSettings(settings);
@@ -80,18 +138,71 @@ export function App() {
   }, [settings]);
 
   useEffect(() => {
-    const onHash = () => setTab(currentTab());
+    const mq = window.matchMedia("(max-width: 900px)");
+    const sync = () => setMobile(mq.matches);
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => {
+      const next = currentTab();
+      setTab(next);
+      window.scrollTo(0, 0);
+      if (next === "settings" && !window.matchMedia("(max-width: 900px)").matches) setSettingsOpen(true);
+    };
     const onLang = () => setLangTick((n) => n + 1);
+    const onBots = () => setBots(loadBots(settings.botName));
+    const onSynced = () => {
+      setSettings(loadSettings());
+      setBots(loadBots(loadSettings().botName));
+    };
     window.addEventListener("hashchange", onHash);
     window.addEventListener("lumen-lang", onLang);
-    if (!location.hash) location.hash = "#/chat";
+    window.addEventListener("saathi-bots", onBots);
+    window.addEventListener("saathi-synced", onSynced);
+    if (!location.hash) location.hash = window.matchMedia("(max-width: 900px)").matches ? "#/home" : "#/chat";
     document.documentElement.lang = settings.uiLang === "auto" ? "en" : settings.uiLang;
     document.title = settings.botName || "Saathi";
     return () => {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("lumen-lang", onLang);
+      window.removeEventListener("saathi-bots", onBots);
+      window.removeEventListener("saathi-synced", onSynced);
     };
   }, [settings.uiLang, settings.botName]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const meta = event.ctrlKey || event.metaKey;
+      if (meta && event.key === ",") {
+        event.preventDefault();
+        setSettingsOpen(true);
+      }
+      if (meta && event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        addBot();
+      }
+      if (meta && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setJump(true);
+      }
+      if (meta && event.altKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setDetailsOpen((v) => !v);
+      }
+      if (meta && event.key.toLowerCase() === "b" && !event.altKey) {
+        event.preventDefault();
+        setCompact((v) => !v);
+      }
+      if (meta && event.shiftKey && event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        location.hash = "#/plugins";
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -103,6 +214,17 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const account = loadAccount();
+    if (!account.signedIn || !settings.resultsPassphrase || !settings.githubToken) return;
+    const run = () => {
+      void syncAccount(settings, settings.resultsPassphrase).catch(() => {});
+    };
+    run();
+    const timer = window.setInterval(run, 45000);
+    return () => window.clearInterval(timer);
+  }, [settings]);
+
+  useEffect(() => {
     if (!settings.githubOwner || !settings.githubRepo) return;
     let lastResult = "";
     let lastParcel = "";
@@ -112,7 +234,10 @@ export function App() {
         const results = await loadResults(settings);
         const top = results.items?.[0];
         if (top && top.id !== lastResult) {
-          if (lastResult) emitHelperEvent({ kind: top.kind, title: top.title, ok: top.status === "ok" });
+          if (lastResult) {
+            emitHelperEvent({ kind: top.kind, title: top.title, ok: top.status === "ok" });
+            void notifyDesktop(top.title, top.body.slice(0, 140));
+          }
           lastResult = top.id;
         }
         const parcels = await loadParcels(settings);
@@ -134,10 +259,117 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [settings]);
 
-  const overlay = tab.startsWith("overlay");
+  function commitBots(next: SaathiBot[]) {
+    saveBots(next);
+    setBots(next);
+  }
+
+  async function startChat() {
+    const chat: ChatThread = {
+      id: uid("chat"),
+      title: "New chat",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: [],
+      botId: activeBot.id,
+    };
+    await saveChat(chat);
+    setActiveChatId(chat.id);
+    setHistoryOpen(false);
+    location.hash = "#/chat";
+  }
+
+  function addBot() {
+    const bot = createBot("New bot", "nova");
+    commitBots([...bots, bot]);
+    setSettings((s) => ({ ...s, activeBotId: bot.id, activeHelper: bot.characterId }));
+    location.hash = "#/chat";
+  }
+
+  function openBot(bot: SaathiBot) {
+    setSettings((s) => ({ ...s, activeBotId: bot.id, activeHelper: bot.characterId }));
+    commitBots(patchBot(bots, bot.id, { unread: false }));
+    setHistoryOpen(false);
+    location.hash = "#/chat";
+  }
+
+  const overlay = tab.startsWith("overlay") || tab === "desktop-overlay";
   const page = useMemo(() => {
     if (tab.startsWith("overlay-setup")) return <OverlaySetup settings={settings} onChange={setSettings} />;
     if (tab.startsWith("overlay")) return <OverlayChat settings={settings} />;
+    if (tab === "home") {
+      return (
+        <PhoneHome
+          bots={bots}
+          query={query}
+          onQuery={setQuery}
+          onOpen={openBot}
+          onNew={addBot}
+          onPatch={(id, partial) => commitBots(patchBot(bots, id, partial))}
+          onDelete={(id) => commitBots(bots.filter((bot) => bot.id !== id || bot.main))}
+          onSettings={() => {
+            location.hash = "#/settings";
+          }}
+        />
+      );
+    }
+    if (tab === "profile") {
+      return (
+        <PhoneBotProfile
+          bot={activeBot}
+          onBack={() => {
+            location.hash = "#/chat";
+          }}
+          onEdit={() => {
+            const name = prompt("Bot name", activeBot.name);
+            if (name) commitBots(patchBot(bots, activeBot.id, { name }));
+          }}
+          onOpen={(row) => {
+            if (row === "Routines") location.hash = "#/routines";
+            if (row === "Library") location.hash = "#/library";
+            if (row === "Computer") location.hash = "#/activity";
+            if (row === "Members") setDetailsOpen(true);
+            if (row === "Instructions") setSettingsOpen(true);
+            if (row === "Notifications") location.hash = "#/settings";
+            if (row === "Skills") location.hash = "#/skills";
+          }}
+        />
+      );
+    }
+    if (tab === "settings" && mobile) {
+      return (
+        <PhoneSettings
+          name={settings.displayName}
+          onOpen={(id) => {
+            if (id === "plugins") location.hash = "#/plugins";
+            else if (id === "vault") {
+              setSettingsTab("Vault");
+              setSettingsOpen(true);
+            } else if (id === "permissions" || id === "autoreview" || id === "rules") {
+              setSettingsTab("Permissions");
+              setSettingsOpen(true);
+            } else if (id === "usage") {
+              setSettingsTab("Usage");
+              setSettingsOpen(true);
+            } else if (id === "computer") {
+              setSettingsTab("Bot");
+              setSettingsOpen(true);
+            } else if (id === "account" || id === "devices") {
+              setSettingsTab("Account");
+              setSettingsOpen(true);
+            } else if (id === "appearance" || id === "language") {
+              setSettingsTab("General");
+              setSettingsOpen(true);
+            } else if (id === "timezone" || id === "memory") {
+              setSettingsTab("Bot");
+              setSettingsOpen(true);
+            } else if (id === "notifications") location.hash = "#/overlay-setup";
+            else if (id === "help") alert("Open the Saathi README for setup, Windows install, and sync.");
+            else if (id === "legal") alert("Saathi keeps keys in this device. Encrypted sync files can live in your GitHub repository.");
+          }}
+        />
+      );
+    }
     if (tab === "parcels") return <ParcelsView settings={settings} />;
     if (tab === "more") return <MoreView settings={settings} />;
     if (tab === "markets") return <MarketsView settings={settings} />;
@@ -166,30 +398,46 @@ export function App() {
     }
     if (tab === "activity") return <ActivityView settings={settings} />;
     if (tab === "about") return <AboutMeView settings={settings} />;
-    if (tab === "connectors") return <ConnectorsView settings={settings} onChange={setSettings} />;
-    if (tab === "settings") return <SettingsView settings={settings} onChange={setSettings} />;
+    if (tab === "plugins" || tab === "connectors") return <PluginsPage settings={settings} onChange={setSettings} />;
     return (
       <ChatView
         settings={settings}
+        bot={activeBot}
         onSettings={setSettings}
         draftPrompt={draft}
         onDraftConsumed={() => setDraft("")}
         libraryAttach={attach}
         onLibraryConsumed={() => setAttach(null)}
+        onOpenDetails={() => (mobile ? (location.hash = "#/profile") : setDetailsOpen(true))}
+        selectedChatId={activeChatId}
+        onChatId={setActiveChatId}
       />
     );
-  }, [tab, settings, draft, attach]);
+  }, [tab, settings, draft, attach, bots, activeBot, query, mobile, activeChatId]);
 
   function onAction(helper: Helper, action: HelperAction) {
     setSettings((s) => ({ ...s, activeHelper: helper.id }));
     if (action.navigate) location.hash = action.navigate;
     if (action.run === "mail") location.hash = "#/routines";
+    if (action.run === "settings") setSettingsOpen(true);
     if (action.prompt) {
       location.hash = "#/chat";
       setDraft(action.prompt);
     } else if (!action.navigate && action.run !== "mail") {
       location.hash = "#/chat";
     }
+  }
+
+  if (tab === "desktop-overlay") {
+    return (
+      <DesktopOverlay
+        enabled={settings.helpersEnabled}
+        count={settings.helperCount}
+        activeId={settings.activeHelper}
+        onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
+        onAction={onAction}
+      />
+    );
   }
 
   if (overlay) {
@@ -200,61 +448,167 @@ export function App() {
     );
   }
 
+  if (signedGate) {
+    return (
+      <SignInView
+        settings={settings}
+        onSettings={setSettings}
+        onDone={() => setSignedGate(false)}
+      />
+    );
+  }
+
   return (
-    <div className="app shell">
-      <aside className="sidebar">
+    <div className={`app shell ${compact ? "compact" : ""} ${detailsOpen ? "with-details" : ""}`}>
+      <aside className={`sidebar gb-sidebar ${historyOpen ? "open" : ""}`}>
+        {mobile && (
+          <button className="icon-btn sidebar-close" onClick={() => setHistoryOpen(false)} aria-label="Close chat history">Close</button>
+        )}
         <div className="brand-row">
-          <Logo name={settings.botName} avatar={settings.botAvatar} size={36} />
-          <div>
-            <div className="brand">{settings.botName || "Saathi"}</div>
-            <p className="muted brand-sub">Personal companion</p>
-          </div>
+          <Logo name={settings.botName} avatar={settings.botAvatar} size={32} />
+          {!compact && <div className="brand">{settings.botName || "Saathi"}</div>}
+          <button className="icon-btn" onClick={addBot} aria-label="New Bot">+</button>
         </div>
-        <nav className="side-nav">
-          {TABS.map((item) => (
-            <a key={item.id} href={item.hash} className={tab === item.id || (item.id === "more" && MORE.includes(tab)) ? "on" : ""}>
-              {t(settings.uiLang, item.id === "connectors" ? "connect" : item.id)}
-            </a>
-          ))}
-          <a href="#/activity" className={tab === "activity" ? "on" : ""}>
-            {t(settings.uiLang, "activity")}
-          </a>
+        <input className="gb-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" />
+        <nav className="gb-bots">
+          {visibleBots(bots)
+            .filter((bot) => !query || bot.name.toLowerCase().includes(query.toLowerCase()))
+            .map((bot) => (
+              <button
+                key={bot.id}
+                className={`gb-bot ${bot.id === activeBot.id && tab === "chat" ? "on" : ""}`}
+                onClick={() => openBot(bot)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setBotMenu({ bot, x: e.clientX, y: e.clientY });
+                }}
+              >
+                <Logo name={bot.name} avatar={bot.avatar || (bot.main ? settings.botAvatar : "")} size={28} />
+                {!compact && (
+                  <span>
+                    <strong>{bot.pinned ? "📌 " : ""}{bot.name}{bot.unread ? " •" : ""}</strong>
+                    <em>{bot.description}</em>
+                  </span>
+                )}
+              </button>
+            ))}
         </nav>
-        {installEvent && (
-          <button
-            className="primary"
-            onClick={async () => {
-              await installEvent.prompt();
-              setInstallEvent(null);
+        {(!compact || mobile) && (
+          <ChatHistory
+            chats={chats}
+            botId={activeBot.id}
+            activeId={activeChatId}
+            onNew={() => void startChat()}
+            onOpen={(chat) => {
+              setActiveChatId(chat.id);
+              setHistoryOpen(false);
+              location.hash = "#/chat";
             }}
-          >
-            {t(settings.uiLang, "install")}
+            onChange={(chat) => void saveChat(chat).then(() => storeChatSummary(chat))}
+            onDelete={(id) => void deleteChat(id)}
+          />
+        )}
+        {hiddenBots(bots).length > 0 && (
+          <div className="gb-hidden">
+            <p className="muted">Hidden Bots</p>
+            {hiddenBots(bots).map((bot) => (
+              <button key={bot.id} onClick={() => commitBots(patchBot(bots, bot.id, { hidden: false }))}>
+                {bot.name} · Unhide
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="gb-connect" onClick={() => { location.hash = "#/plugins"; }}>Connect apps</button>
+        {installEvent && (
+          <button className="primary" onClick={async () => { await installEvent.prompt(); setInstallEvent(null); }}>
+            Install app
           </button>
+        )}
+        <button className="gb-account" onClick={() => setAccountOpen((v) => !v)}>
+          {settings.displayName}
+        </button>
+        {accountOpen && (
+          <div className="gb-account-menu">
+            <button onClick={() => { setSettingsTab("Usage"); setSettingsOpen(true); setAccountOpen(false); }}>Weekly usage</button>
+            <button onClick={() => { location.hash = "#/overlay-setup"; setAccountOpen(false); }}>Get the mobile app</button>
+            <button onClick={() => { setSettingsTab("General"); setSettingsOpen(true); setAccountOpen(false); }}>Settings</button>
+            <button onClick={() => setMoreOpen((v) => !v)}>More</button>
+            {moreOpen && (
+              <div className="gb-more">
+                <button onClick={() => alert("Saathi 1.0.0")}>Changelog</button>
+                <button onClick={() => alert("See the README for setup, Windows install, and sync.")}>Help center</button>
+                <button onClick={() => alert("Ctrl+, Settings · Ctrl+N New Bot · Ctrl+K Jump · Ctrl+Alt+B Details · Ctrl+B compact sidebar")}>Keyboard shortcuts</button>
+                <button onClick={() => alert("Send feedback from your GitHub repository issues if you keep one.")}>Send feedback</button>
+                <button onClick={() => alert("Saathi is a personal companion. Helpers: Nova, Mailo, Tika, Scout, Bolt, Pixel.")}>About</button>
+              </div>
+            )}
+            <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Add account</button>
+            <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Sign out</button>
+          </div>
         )}
       </aside>
       <div className="shell-main">
         <header className="topbar only-mobile">
-          <div className="brand-row">
-            <Logo name={settings.botName} avatar={settings.botAvatar} size={28} />
-            <div className="brand">{settings.botName || "Saathi"}</div>
-          </div>
+          <button onClick={() => setHistoryOpen(true)} aria-label="Chat history">☰</button>
+          <button onClick={() => { location.hash = tab === "chat" ? "#/home" : "#/chat"; }}>{tab === "home" ? settings.botName : "Back"}</button>
+          <button onClick={() => { location.hash = "#/settings"; }}>Settings</button>
         </header>
         <main>{page}</main>
-        <nav className="bottom-nav">
-          {TABS.map((item) => (
-            <a key={item.id} href={item.hash} className={tab === item.id || (item.id === "more" && MORE.includes(tab)) ? "on" : ""}>
-              {t(settings.uiLang, item.id === "connectors" ? "connect" : item.id)}
-            </a>
-          ))}
-        </nav>
       </div>
-      <MascotLayer
-        enabled={settings.helpersEnabled}
-        count={settings.helperCount}
-        activeId={settings.activeHelper}
-        onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
-        onAction={onAction}
-      />
+      {historyOpen && mobile && (
+        <div className="history-drawer-backdrop" onClick={() => setHistoryOpen(false)} />
+      )}
+      {detailsOpen && !mobile && (
+        <DetailsPane
+          settings={settings}
+          bot={activeBot}
+          onBot={(next) => commitBots(bots.map((bot) => (bot.id === next.id ? next : bot)))}
+          onClose={() => setDetailsOpen(false)}
+        />
+      )}
+      {settingsOpen && (
+        <SettingsDialog settings={settings} onChange={setSettings} onClose={() => setSettingsOpen(false)} initialTab={settingsTab} />
+      )}
+      {botMenu && (
+        <div className="gb-menu" style={{ left: botMenu.x, top: botMenu.y }} onClick={() => setBotMenu(null)}>
+          <div className="card" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => { commitBots(patchBot(bots, botMenu.bot.id, { pinned: !botMenu.bot.pinned })); setBotMenu(null); }}>{botMenu.bot.pinned ? "Unpin" : "Pin"}</button>
+            <button onClick={() => { commitBots(patchBot(bots, botMenu.bot.id, { pinned: true })); setBotMenu(null); }}>Move to new section</button>
+            <button onClick={() => { commitBots(patchBot(bots, botMenu.bot.id, { unread: true })); setBotMenu(null); }}>Mark as unread</button>
+            <button onClick={() => { void navigator.clipboard.writeText(botMenu.bot.id); setBotMenu(null); }}>Copy conversation ID</button>
+            <button onClick={() => { commitBots(patchBot(bots, botMenu.bot.id, { hidden: true })); setBotMenu(null); }}>Hide from sidebar</button>
+            {!botMenu.bot.main && <button onClick={() => { commitBots(bots.filter((bot) => bot.id !== botMenu.bot.id)); setBotMenu(null); }}>Delete</button>}
+          </div>
+        </div>
+      )}
+      {jump && (
+        <div className="gb-dialog-backdrop" onClick={() => setJump(false)}>
+          <div className="card" onClick={(e) => e.stopPropagation()}>
+            <strong>Jump to</strong>
+            {visibleBots(bots).map((bot) => (
+              <button key={bot.id} onClick={() => { openBot(bot); setJump(false); }}>{bot.name}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {!isDesktopApp() && (
+        <MascotLayer
+          enabled={settings.helpersEnabled}
+          count={settings.helperCount}
+          activeId={settings.activeHelper}
+          onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
+          onAction={onAction}
+        />
+      )}
+      {isDesktopApp() && settings.helpersEnabled && (
+        <MascotLayer
+          enabled={settings.helpersEnabled}
+          count={settings.helperCount}
+          activeId={settings.activeHelper}
+          onPick={(id) => setSettings((s) => ({ ...s, activeHelper: id }))}
+          onAction={onAction}
+        />
+      )}
     </div>
   );
 }

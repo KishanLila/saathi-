@@ -238,6 +238,9 @@ export function loadSkillCache(): Skill[] {
 
 export function saveSkillCache(skills: Skill[]): void {
   localStorage.setItem(CACHE, JSON.stringify(skills));
+  const meta = JSON.parse(localStorage.getItem("saathi.sync.meta.v1") || "{}") as Record<string, number>;
+  meta.skills = Date.now();
+  localStorage.setItem("saathi.sync.meta.v1", JSON.stringify(meta));
 }
 
 export function skillCatalog(skills: Skill[]): string {

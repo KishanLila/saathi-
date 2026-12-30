@@ -113,6 +113,9 @@ export async function loadRoutines(settings: AppSettings): Promise<RoutinesFile>
 
 export async function saveRoutines(settings: AppSettings, data: RoutinesFile): Promise<void> {
   await writeJsonFile(settings, "routines/routines.json", data, "Update routines from Saathi");
+  const meta = JSON.parse(localStorage.getItem("saathi.sync.meta.v1") || "{}") as Record<string, number>;
+  meta.routines = Date.now();
+  localStorage.setItem("saathi.sync.meta.v1", JSON.stringify(meta));
 }
 
 export async function loadJobs(settings: AppSettings): Promise<JobsFile> {
@@ -165,10 +168,10 @@ export async function dispatchWorkflow(settings: AppSettings, workflow: string, 
   if (!res.ok) throw new Error(`Could not start workflow (${res.status}): ${await res.text()}`);
 }
 
-export async function listRecentRuns(settings: AppSettings): Promise<{ id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string }[]> {
-  const res = await fetch(`${API}/repos/${repoPath(settings)}/actions/runs?per_page=12`, { headers: headers(settings) });
+export async function listRecentRuns(settings: AppSettings): Promise<{ id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at?: string; run_started_at?: string }[]> {
+  const res = await fetch(`${API}/repos/${repoPath(settings)}/actions/runs?per_page=20`, { headers: headers(settings) });
   if (!res.ok) throw new Error(`Could not read Actions runs (${res.status})`);
-  const json = (await res.json()) as { workflow_runs: { id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string }[] };
+  const json = (await res.json()) as { workflow_runs: { id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at?: string; run_started_at?: string }[] };
   return json.workflow_runs || [];
 }
 

@@ -6,13 +6,14 @@ The default bot name is **Saathi**. You can rename the bot and upload an icon in
 
 ## What you get
 
-- Chat with Gemini, Groq, xAI, or a local model
+- Chat with Gemini, Groq, a paid cloud model, or a local model
 - Voice in and spoken replies, including Talk mode
 - English, Hindi, and Gujarati, including Hinglish and Gujlish
 - Skills, Library, Routines, Connectors, Parcels, About me, and Settings
 - Markets, Deriv read-only view, trains and PNR, notes, study coach, and government services
 - WhatsApp reply drafts, bills, price watches, scanner, festivals, and screen helper
-- Six roaming helpers in the app, plus an Android overlay APK
+- Six roaming helpers in the app, an Android overlay APK, and a Windows desktop app
+- One Saathi account across web, Android, and Windows, synced with a passphrase
 - Mail summaries, calendar, Drive, web search, weather, parcels, and phone alerts
 - Human takeover when a background page asks for a CAPTCHA, login, OTP, or security question
 
@@ -59,7 +60,7 @@ Open **Settings** and pick a provider.
 | --- | --- | --- |
 | Google Gemini | Free tier | [Google AI Studio](https://aistudio.google.com/apikey) |
 | Groq | Free tier | [Groq Console](https://console.groq.com/keys) |
-| xAI | Paid | [xAI Console](https://console.x.ai) |
+| Paid cloud API | Paid | The provider console for the paid cloud key |
 | Local | Free | Download a model in the browser, or use Ollama / LM Studio |
 | Demo | Free | No key. Replies stay on the device |
 
@@ -186,16 +187,69 @@ Do not ask Saathi to bypass those checks.
 
 ## 13. Themes and layout
 
-On a computer, use the left sidebar. On a phone, use the bottom tabs: Chat, Routines, Skills, Library, Connectors, Parcels, More, About me, Settings. More holds Markets, Trains, Notes, Study, Govt, Bills, Prices, Scan, WhatsApp, Occasions, and Screen.
+On a computer, the left sidebar lists bots and the chat history. Each bot has its own chats, persona, and memory notes. Chat history has New chat, search, pinned chats, optional folders, and groups for Today, Yesterday, Previous 7 days, and Older. Each chat can be renamed, pinned, moved to a folder, archived, deleted, or marked Don't remember this chat. On a phone the same sidebar, with bots and chat history, slides in from the left with the hamburger or a swipe. Chats, including pin, folder, archive, and Don't remember, sync with the Saathi account. Right-click a bot to pin, mark unread, hide, or delete it. Hidden bots stay in **Hidden Bots**. The account name at the bottom opens Settings. **Connect apps** opens Plugins.
+
+Settings is a dialog with General, Account, Usage, Bot, Permissions, and Vault. Open a bot's name to see Details: Overview, Routines, Media, Computer, and Members.
+
+On a phone, the home screen is the chat list. Search, New Bot, and a long press for Pin, Hide, Rename, and Delete. Settings follows the phone list: Account, Usage, Notifications, Appearance, Language, Connect apps, Permissions, Time zone, Manage devices, Import memory, Vault, Bot's computer, Help, and Legal.
 
 In Settings you can choose Dark, Light, AMOLED black, Midnight blue, Sunset, Forest, or Follow system. You can also pick an accent colour. Helper faces keep a dark outline so they stay readable on every theme.
+
+The PWA can still be installed from Edge or Chrome as a lighter option.
+
+## 13a. Memory
+
+Open **Settings → Bot → Personalization**, a bot's Overview, or About me.
+
+- Add, edit, search, pin, categorise, and delete memories.
+- Shared memories are used by every bot, chat, routine, and background job. Tick **Only this bot** to keep one local.
+- Type or say `remember ...`, `yaad rakhna`, `yaad rakh`, `याद रखना`, `याद रखो`, `યાદ રાખજે`, or `yaad rakhje`. Saathi saves the fact at once and shows a **Saved to memory** chip. Tap the chip to edit or undo.
+- `forget ...` removes a matching memory.
+- When the list is long, only relevant memories go into the prompt. Saathi uses keyword match and a small local embedding, or the selected provider's embedding when that is available.
+- Past chats get a short summary. The bot can call **search past chats**. Turn **Recall past chats** off in Settings, or tick **Don't remember this chat** on one conversation.
+
+Memories and chat summaries sync with the same encrypted account files as the rest of Saathi.
+
+## 13b. Saathi account and sync
+
+One account is your GitHub repository plus a sync passphrase.
+
+1. On first launch, paste a fine-grained GitHub token, the username, the repository, and the passphrase.
+2. Saathi writes end-to-end encrypted files under `sync/` in the repo. The key is derived from the passphrase with PBKDF2. A public repo does not get plain bots, chats, settings, routines copies, skills, About me, library index, vault, memories, or chat summaries.
+3. Sync runs after changes and on a timer. If two devices edit the same item, the newer write wins.
+4. **Settings → Account** shows linked devices and **Sign out of this device**.
+5. **Link another device** makes a QR payload of the encrypted GitHub setup. The other device scans or pastes it and still types the passphrase separately.
+
+GitHub device-flow sign-in needs a registered OAuth app and a server for the browser, so Saathi uses the token paste instead.
+
+You can also choose **Use this device without sync**.
+
+## 13c. Windows desktop app
+
+The Windows app is built with Tauri. GitHub Actions on `windows-latest` builds an `.msi` and an NSIS `.exe` and attaches them to the same `saathi-latest` Release as the APK.
+
+1. Open the repository **Releases** and download the Saathi Windows installer.
+2. The installer is unsigned. If SmartScreen appears, choose **More info**, then **Run anyway**.
+3. The app adds a system tray icon, a **Start when Windows logs in** toggle, and **Ctrl+Shift+Space** to open quick chat.
+4. Native notifications appear for routine and job results.
+5. The six characters can roam on the Windows desktop over other apps. The overlay is transparent and always on top. Clicks pass through except on a character. Tap a character for the same menu, screen helper, and voice.
+6. Screen helper asks you to share a screen before it captures.
+7. Local Ollama or LM Studio on the PC can be used from Settings. Allow the local URL if the browser or app asks.
+
+To build locally on Windows with Rust and Node installed:
+
+```bash
+npm ci
+npm run build
+npx tauri build
+```
 
 ## 14. Android APK and overlay helpers
 
 The website cannot draw helpers on top of other apps. Install the Android APK for that.
 
 1. Open **Actions → Android APK**, or push to `main`.
-2. Download `app-debug.apk` from the workflow artifact or the `android-latest` Release.
+2. Download `app-debug.apk` from the workflow artifact or the `saathi-latest` Release.
 3. On the phone, allow install from this source.
 4. Open Saathi → Settings → Phone overlay.
 5. Grant **Display over other apps**, notifications, and microphone if you want voice.
@@ -261,7 +315,8 @@ The morning brief template is off until you enable it. Default time is 8:00 IST.
 ## Privacy
 
 - API keys stay in the browser.
-- About me and memory stay in the browser unless you sync an encrypted copy with a passphrase.
+- About me, memories, and chat summaries stay in the browser unless you sync an encrypted copy with a passphrase.
+- Account sync files in `sync/` are encrypted with the passphrase.
 - Do not put personal details, App Passwords, or tokens into a public repository.
 - Results can be encrypted with the same passphrase.
 - Deriv tokens and app ids stay in Connectors or Actions secrets. They are not written into the repository.

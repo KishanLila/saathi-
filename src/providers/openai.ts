@@ -31,7 +31,7 @@ function toMessages(system: string, messages: ChatMessage[]) {
 
 export async function openaiChat(settings: AppSettings, req: ChatRequest): Promise<ProviderTurn> {
   const { url, key, model } = endpoint(settings);
-  if (settings.provider !== "local" && !key) throw new Error(`Paste your ${settings.provider === "groq" ? "Groq" : "xAI"} API key in Settings.`);
+  if (settings.provider !== "local" && !key) throw new Error(`Paste your ${settings.provider === "groq" ? "Groq" : "cloud"} API key in Settings.`);
   const body: Record<string, unknown> = {
     model,
     messages: toMessages(req.system, req.messages),

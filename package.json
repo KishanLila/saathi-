@@ -10,7 +10,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --test scripts/test/*.test.mjs",
     "worker": "node scripts/worker.mjs",
-    "lint:workflows": "actionlint"
+    "lint:workflows": "actionlint",
+    "tauri": "tauri",
+    "desktop": "tauri dev"
   },
   "engines": {
     "node": ">=20"

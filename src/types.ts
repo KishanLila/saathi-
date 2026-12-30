@@ -27,6 +27,9 @@ export interface ChatMessage {
   pendingDraft?: GmailDraft;
   error?: boolean;
   persona?: string;
+  replyTo?: string;
+  reactions?: string[];
+  pageId?: string;
 }
 
 export interface GmailDraft {
@@ -43,6 +46,21 @@ export interface ChatThread {
   createdAt: number;
   updatedAt: number;
   messages: ChatMessage[];
+  botId?: string;
+  dontRemember?: boolean;
+  pinned?: boolean;
+  archived?: boolean;
+  folder?: string;
+}
+
+export type AskMode = "allow" | "ask" | "never";
+
+export interface PermissionSettings {
+  sendDrafts: "ask" | "never";
+  backgroundBrowser: AskMode;
+  shellOnRunner: AskMode;
+  trades: "ask";
+  reviewMode: "auto" | "everything";
 }
 
 export interface ConnectorSettings {
@@ -120,6 +138,15 @@ export interface AppSettings {
   cloudTtsKey: string;
   theme: "system" | "dark" | "light" | "amoled" | "midnight" | "sunset" | "forest";
   accent: string;
+  accentMode: "bot" | "black";
+  spellCheck: boolean;
+  sendWithCtrlEnter: boolean;
+  hardwareAcceleration: boolean;
+  autoUpdate: boolean;
+  timezone: string;
+  activeBotId: string;
+  permissions: PermissionSettings;
+  chatHistoryRecall: boolean;
 }
 
 export interface RoutineScheduleDaily {

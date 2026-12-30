@@ -37,6 +37,9 @@ export function loadLibraryIndex(): LibraryFile[] {
 
 export function saveLibraryIndex(files: LibraryFile[]): void {
   localStorage.setItem(INDEX, JSON.stringify(files));
+  const meta = JSON.parse(localStorage.getItem("saathi.sync.meta.v1") || "{}") as Record<string, number>;
+  meta.library = Date.now();
+  localStorage.setItem("saathi.sync.meta.v1", JSON.stringify(meta));
 }
 
 export async function putLibraryBlob(id: string, blob: Blob): Promise<void> {
@@ -98,9 +101,9 @@ export function searchLibrary(files: LibraryFile[], query: string, folder = ""):
 export function loadLibraryFolders(): string[] {
   try {
     const stored = JSON.parse(localStorage.getItem(FOLDERS) || "[]") as string[];
-    return Array.from(new Set(["Inbox", "Chat", "Jobs", "Voice", "Skills", ...stored]));
+    return Array.from(new Set(["Inbox", "Chat", "Jobs", "Voice", "Skills", "Pages", ...stored]));
   } catch {
-    return ["Inbox", "Chat", "Jobs", "Voice", "Skills"];
+    return ["Inbox", "Chat", "Jobs", "Voice", "Skills", "Pages"];
   }
 }
 

@@ -113,7 +113,7 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
           <select value={settings.provider} onChange={(e) => patch({ provider: e.target.value as ProviderId })}>
             <option value="gemini">Google Gemini (free tier)</option>
             <option value="groq">Groq (free)</option>
-            <option value="xai">xAI Grok (paid)</option>
+            <option value="xai">Paid cloud API</option>
             <option value="local">Local / downloaded AI</option>
             <option value="demo">Demo (no key)</option>
           </select>
@@ -134,7 +134,7 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
         )}
         {settings.provider === "xai" && (
           <>
-            <label>xAI key<input type="password" value={settings.keys.xai} onChange={(e) => patch({ keys: { ...settings.keys, xai: e.target.value } })} /></label>
+            <label>Cloud API key<input type="password" value={settings.keys.xai} onChange={(e) => patch({ keys: { ...settings.keys, xai: e.target.value } })} /></label>
             <label>Model<select value={settings.models.xai} onChange={(e) => patch({ models: { ...settings.models, xai: e.target.value } })}>{XAI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
           </>
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sendGmailDraft } from "../connectors/registry";
-import { deleteChat, listChats, saveChat } from "../lib/db";
+import { listChats, saveChat } from "../lib/db";
 import { dispatchWorkflow, loadJobs, saveJobs } from "../lib/github";
 import { uid } from "../lib/ids";
 import { getSpeechRecognition, recordUntilStop, speakText, speechSupported, stopSpeaking, transcribeFallback } from "../lib/voice";
@@ -11,8 +11,11 @@ import { Avatar } from "../mascots/Avatar";
 import { runChat } from "../providers";
 import { addLibraryFile, getLibraryBlob, type LibraryFile } from "../lib/library";
 import { loadProfile, pendingProposals, saveProfile } from "../lib/profile";
+import { addMemory, deleteMemory, forgetMatching, maybeEmbed, parseForget, parseRemember, storeChatSummary, updateMemory } from "../lib/memory";
 import { ensureNotifyPermission, loadTodos, parseReminder, saveTodos } from "../lib/notes";
 import { scheduleNativeAlarm } from "../lib/native";
+import type { SaathiBot } from "../lib/bots";
+import { extractHtmlPage, saveHtmlPage } from "../lib/pages";
 import type { AppSettings, ChatMessage, ChatThread, ImagePart } from "../types";
 import { Markdown } from "./Markdown";
 import { Switcher } from "./Switcher";
@@ -20,18 +23,26 @@ import { TalkMode } from "./TalkMode";
 
 export function ChatView({
   settings,
+  bot,
   onSettings,
   draftPrompt,
   onDraftConsumed,
   libraryAttach,
   onLibraryConsumed,
+  onOpenDetails,
+  selectedChatId,
+  onChatId,
 }: {
   settings: AppSettings;
+  bot?: SaathiBot;
   onSettings: (next: AppSettings) => void;
   draftPrompt: string;
   onDraftConsumed: () => void;
   libraryAttach?: LibraryFile | null;
   onLibraryConsumed?: () => void;
+  onOpenDetails?: () => void;
+  selectedChatId?: string;
+  onChatId?: (id: string) => void;
 }) {
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [activeId, setActiveId] = useState<string>("");
@@ -41,7 +52,6 @@ export function ChatView({
   const [busy, setBusy] = useState(false);
   const [background, setBackground] = useState(false);
   const [agentJob, setAgentJob] = useState(false);
-  const [sidebar, setSidebar] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string>("");
   const [talk, setTalk] = useState(false);
@@ -50,6 +60,9 @@ export function ChatView({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
   const [proposals, setProposals] = useState(() => pendingProposals());
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [memoryChip, setMemoryChip] = useState<{ id: string; text: string } | null>(null);
+  const botId = bot?.id || "saathi";
 
   useEffect(() => {
     const refresh = () => setProposals(pendingProposals());
@@ -61,11 +74,21 @@ export function ChatView({
   const helper = helperById(settings.activeHelper);
 
   useEffect(() => {
-    listChats().then((rows) => {
-      setChats(rows);
-      if (rows[0]) setActiveId(rows[0].id);
-    });
-  }, []);
+    const load = () => {
+      void listChats().then((rows) => {
+        const mine = rows.filter((chat) => (chat.botId || "saathi") === botId);
+        setChats(mine);
+        setActiveId(selectedChatId || mine.find((chat) => !chat.archived)?.id || mine[0]?.id || "");
+      });
+    };
+    load();
+    window.addEventListener("saathi-chats", load);
+    window.addEventListener("saathi-synced", load);
+    return () => {
+      window.removeEventListener("saathi-chats", load);
+      window.removeEventListener("saathi-synced", load);
+    };
+  }, [botId, selectedChatId]);
 
   useEffect(() => {
     if (draftPrompt) {
@@ -75,7 +98,8 @@ export function ChatView({
   }, [draftPrompt, onDraftConsumed]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = endRef.current?.closest(".messages");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [active?.messages.length, busy]);
 
   const greeting = useMemo(() => {
@@ -87,19 +111,7 @@ export function ChatView({
     await saveChat(next);
     setChats((rows) => [next, ...rows.filter((r) => r.id !== next.id)].sort((a, b) => b.updatedAt - a.updatedAt));
     setActiveId(next.id);
-  }
-
-  async function newChat() {
-    const chat: ChatThread = { id: uid("chat"), title: "New chat", createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
-    await refresh(chat);
-    setSidebar(false);
-  }
-
-  async function removeChat(id: string) {
-    await deleteChat(id);
-    const rows = chats.filter((c) => c.id !== id);
-    setChats(rows);
-    setActiveId(rows[0]?.id || "");
+    onChatId?.(next.id);
   }
 
   async function onPickFile(file: File) {
@@ -138,6 +150,17 @@ export function ChatView({
   async function send(forced?: string): Promise<string> {
     const text = (forced ?? input).trim();
     if ((!text && !images.length && !attachments.length) || busy) return "";
+    const remembered = parseRemember(text);
+    if (remembered && !images.length) {
+      const item = addMemory(remembered, { botId: "" });
+      void maybeEmbed(remembered, settings).then((embedding) => embedding && updateMemory(item.id, { embedding }));
+      setMemoryChip({ id: item.id, text: item.text });
+    }
+    const forgotten = parseForget(text);
+    if (forgotten && !images.length) {
+      const removed = forgetMatching(forgotten);
+      setMemoryChip(removed[0] ? { id: removed[0].id, text: `Forgot: ${removed.map((row) => row.text).join("; ")}` } : { id: "", text: "No matching memory" });
+    }
     const reminder = settings.connectors.notes ? parseReminder(text) : null;
     if (reminder && !images.length) {
       const item = { id: uid("todo"), text: reminder.title, dueAt: reminder.dueAt.toISOString(), done: false, kind: "todo" as const };
@@ -147,7 +170,7 @@ export function ChatView({
     }
     let chat = active;
     if (!chat) {
-      chat = { id: uid("chat"), title: text.slice(0, 42) || "New chat", createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+      chat = { id: uid("chat"), title: text.slice(0, 42) || "New chat", createdAt: Date.now(), updatedAt: Date.now(), messages: [], botId };
     }
     const userMsg: ChatMessage = {
       id: uid("msg"),
@@ -156,7 +179,9 @@ export function ChatView({
       createdAt: Date.now(),
       images: images.length ? images : undefined,
       attachments: attachments.length ? attachments : undefined,
+      replyTo: replyTo?.id,
     };
+    setReplyTo(null);
     const mentions = parseMentions(text);
     const leaders = mentions.length ? mentions : [helper];
     chat = {
@@ -171,6 +196,16 @@ export function ChatView({
     await refresh(chat);
 
     if (background && !forced) {
+      if (settings.permissions.backgroundBrowser === "never") {
+        alert("Background browser is set to Never allow in Permissions.");
+        return "";
+      }
+      if (settings.permissions.backgroundBrowser === "ask" && !confirm("Run this in the background browser on the bot's computer?")) return "";
+      if (agentJob && settings.permissions.shellOnRunner === "never") {
+        alert("Shell on the runner is set to Never allow in Permissions.");
+        return "";
+      }
+      if (agentJob && settings.permissions.shellOnRunner === "ask" && !confirm("Allow this agent job to use the shell on the runner?")) return "";
       await queueBackground(text, agentJob);
       return "";
     }
@@ -195,7 +230,7 @@ export function ChatView({
         const detected = detectLanguage(text);
         rememberDetected(detected);
         if (settings.uiLang === "auto") onSettings({ ...settings, voiceLang: voiceLangFor(detected) });
-        const system = `${settings.systemPrompt}\n\n${lead.system}\nThe active assistant for this turn is ${lead.name}. You may use every enabled connector.\n${languageInstruction(detected)}`;
+        const system = `${settings.systemPrompt}\n\n${lead.system}\nThe active assistant for this turn is ${lead.name}. You are chatting as bot ${bot?.name || settings.botName}. ${bot?.description || ""} ${bot?.memory ? `Bot memory: ${bot.memory}` : ""}\nYou may use every enabled connector. You can save an HTML report with the save_page tool.\n${languageInstruction(detected)}`;
         const promptMessages = handoff
           ? [...history, { id: uid("msg"), role: "user" as const, content: `Continue from the previous helper:\n${handoff}\n\nOriginal request: ${text}`, createdAt: Date.now() }]
           : history;
@@ -219,8 +254,14 @@ export function ChatView({
         assistant.tools = result.tools;
         assistant.sources = result.sources;
         assistant.pendingDraft = result.draft;
+        const html = extractHtmlPage(assistant.content);
+        if (html) {
+          const page = await saveHtmlPage(chat.title || "Report", html);
+          assistant.pageId = page.id;
+        }
         chat = { ...chat, messages: chat.messages.map((m) => (m.id === assistant.id ? assistant : m)), updatedAt: Date.now() };
         await refresh(chat);
+        if (settings.chatHistoryRecall) storeChatSummary(chat);
         history = chat.messages;
         handoff = assistant.content;
         lastText = assistant.content;
@@ -279,6 +320,10 @@ export function ChatView({
 
   async function confirmSend(message: ChatMessage) {
     if (!message.pendingDraft?.draftId) return;
+    if (settings.permissions.sendDrafts === "never") {
+      alert("Sending drafts is set to Never in Permissions.");
+      return;
+    }
     if (!confirm(t(settings.uiLang, "confirmSend"))) return;
     await sendGmailDraft(message.pendingDraft.draftId);
     alert(t(settings.uiLang, "sent"));
@@ -321,6 +366,34 @@ export function ChatView({
     }
   }
 
+  async function patchMessage(id: string, partial: Partial<ChatMessage>) {
+    if (!active) return;
+    await refresh({ ...active, messages: active.messages.map((message) => (message.id === id ? { ...message, ...partial } : message)), updatedAt: Date.now() });
+  }
+
+  async function deleteFailed(id: string) {
+    if (!active) return;
+    await refresh({ ...active, messages: active.messages.filter((message) => message.id !== id), updatedAt: Date.now() });
+  }
+
+  async function downloadAttachment(id: string, name: string) {
+    const blob = await getLibraryBlob(id);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function openPage(id: string) {
+    const blob = await getLibraryBlob(id);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener");
+  }
+
   async function playMessage(message: ChatMessage) {
     if (speakingId === message.id) {
       stopSpeaking();
@@ -334,32 +407,35 @@ export function ChatView({
 
   return (
     <div className="chat-layout">
-      <aside className={`chat-side ${sidebar ? "open" : ""}`}>
-        <button className="primary" onClick={newChat}>
-          {t(settings.uiLang, "newChat")}
-        </button>
-        <div className="chat-list">
-          {chats.map((chat) => (
-            <div key={chat.id} className={`chat-item ${chat.id === activeId ? "on" : ""}`}>
-              <button onClick={() => { setActiveId(chat.id); setSidebar(false); }}>{chat.title}</button>
-              <button className="icon-btn" onClick={() => removeChat(chat.id)} aria-label={t(settings.uiLang, "deleteChat")}>
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      </aside>
       <section className="chat-main">
         <header className="chat-top">
-          <button className="icon-btn only-mobile" onClick={() => setSidebar((v) => !v)} aria-label="Chats">
-            ☰
-          </button>
-          <div>
-            <strong>{helper.name}</strong>
+          <button className="chat-bot-name" onClick={() => onOpenDetails?.()}>
+            <strong>{bot?.name || helper.name}</strong>
             <span className="muted"> {t(settings.uiLang, "helping")} {settings.displayName}</span>
-          </div>
-          <button onClick={() => setTalk(true)}>{t(settings.uiLang, "talk")}</button>
+          </button>
+          <button onClick={() => onOpenDetails?.()}>Details</button>
+          {active && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={Boolean(active.dontRemember)}
+                onChange={(e) => void refresh({ ...active, dontRemember: e.target.checked, updatedAt: Date.now() }).then(() => storeChatSummary({ ...active, dontRemember: e.target.checked }))}
+              />
+              Don't remember this chat
+            </label>
+          )}
         </header>
+        {memoryChip && (
+          <div className="memory-chip">
+            <span>Saved to memory</span>
+            <button onClick={() => {
+              const next = prompt("Edit memory", memoryChip.text);
+              if (next && memoryChip.id) updateMemory(memoryChip.id, { text: next });
+              setMemoryChip(null);
+            }}>{memoryChip.text}</button>
+            <button onClick={() => { if (memoryChip.id) deleteMemory(memoryChip.id); setMemoryChip(null); }}>Undo</button>
+          </div>
+        )}
         <Switcher activeId={settings.activeHelper} onPick={(id) => onSettings({ ...settings, activeHelper: id })} />
         <div className="messages">
           {proposals.length > 0 && (
@@ -427,7 +503,20 @@ export function ChatView({
                 {message.attachments?.map((file) => (
                   <span key={file.libraryId || file.name} className="attach-chip">{file.name}</span>
                 ))}
+                {message.replyTo && <p className="muted">Reply</p>}
                 {message.role === "assistant" ? <Markdown text={message.content || (busy ? "…" : "")} /> : <p>{message.content}</p>}
+                {message.reactions?.length ? <p>{message.reactions.join(" ")}</p> : null}
+                <div className="msg-actions">
+                  <button onClick={() => void patchMessage(message.id, { reactions: [...(message.reactions || []), "👍"] })}>React</button>
+                  <button onClick={() => setReplyTo(message)}>Reply</button>
+                  <button onClick={() => void navigator.clipboard.writeText(message.content)}>Copy</button>
+                  <button onClick={() => void navigator.clipboard.writeText(`${location.href.split("#")[0]}#/chat/${activeId}/${message.id}`)}>Copy link</button>
+                  {message.attachments?.map((file) => (
+                    <button key={file.libraryId || file.name} onClick={() => file.libraryId && void downloadAttachment(file.libraryId, file.name)}>Download</button>
+                  ))}
+                  {message.pageId && <button onClick={() => void openPage(message.pageId!)}>Open page</button>}
+                  {message.error && <button onClick={() => void deleteFailed(message.id)}>Delete</button>}
+                </div>
                 {message.tools?.map((tool) => (
                   <details key={tool.name + tool.result.slice(0, 12)} className="tool">
                     <summary>{tool.name}</summary>
@@ -474,12 +563,21 @@ export function ChatView({
           {attachments.map((file) => (
             <span key={file.libraryId || file.name} className="attach-chip">{file.name}</span>
           ))}
+          {replyTo && <p className="muted">Replying to: {replyTo.content.slice(0, 80)} <button onClick={() => setReplyTo(null)}>Cancel</button></p>}
           <textarea
             value={input}
+            spellCheck={settings.spellCheck}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={t(settings.uiLang, "placeholder", { name: helper.name })}
+            placeholder={t(settings.uiLang, "placeholder", { name: bot?.name || helper.name })}
             rows={2}
             onKeyDown={(e) => {
+              if (settings.sendWithCtrlEnter) {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  void send();
+                }
+                return;
+              }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void send();
@@ -513,6 +611,10 @@ export function ChatView({
             {busy ? (
               <button type="button" onClick={() => abortRef.current?.abort()}>
                 {t(settings.uiLang, "stop")}
+              </button>
+            ) : !input.trim() && !images.length && !attachments.length ? (
+              <button className="primary" type="button" onClick={() => setTalk(true)}>
+                Start voice chat
               </button>
             ) : (
               <button className="primary" type="submit">

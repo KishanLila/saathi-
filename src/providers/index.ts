@@ -3,6 +3,8 @@ import { activeModel } from "../lib/settings";
 import { listTools, runTool } from "../connectors/registry";
 import { loadSkillCache, skillCatalog } from "../lib/skills";
 import { botIdentity, chatProfilePrompt } from "../lib/profile";
+import { memoryPrompt, recallPrompt } from "../lib/memory";
+import { recordApiCall } from "../lib/usage";
 import { demoChat } from "./demo";
 import { geminiChat, geminiFollowup } from "./gemini";
 import { localChat } from "./local";
@@ -22,11 +24,15 @@ export async function runChat(opts: {
   system: string;
   handlers: StreamHandlers;
 }): Promise<RunChatResult> {
+  recordApiCall(opts.settings.provider);
   const tools = listTools(opts.settings);
   const catalog = skillCatalog(loadSkillCache());
   const profile = chatProfilePrompt();
+  const lastUser = [...opts.messages].reverse().find((message) => message.role === "user")?.content || "";
+  const memories = memoryPrompt(lastUser, opts.settings.activeBotId || "saathi", "chat");
+  const recall = recallPrompt(lastUser, opts.settings);
   const req: ChatRequest = {
-    system: toolHint(`${botIdentity(opts.settings)}\n${opts.system}${profile ? `\n\n${profile}` : ""}${catalog ? `\n\n${catalog}` : ""}`, tools.map((t) => t.name), opts.settings.provider === "local"),
+    system: toolHint(`${botIdentity(opts.settings)}\n${opts.system}${profile ? `\n\n${profile}` : ""}${memories ? `\n\n${memories}` : ""}${recall ? `\n\n${recall}` : ""}${catalog ? `\n\n${catalog}` : ""}`, tools.map((t) => t.name), opts.settings.provider === "local"),
     messages: opts.messages,
     tools: opts.settings.provider === "demo" || opts.settings.provider === "local" ? tools : tools,
     stream: true,

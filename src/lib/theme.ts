@@ -11,6 +11,7 @@ export function applyTheme(settings: AppSettings): void {
       : "dark"
     : settings.theme;
   root.dataset.theme = chosen;
-  root.style.setProperty("--gold", settings.accent || "#e8b86d");
+  const accent = settings.accentMode === "black" ? (chosen === "light" || chosen === "sunset" ? "#1a1a1a" : "#d8d8d8") : settings.accent || "#e8b86d";
+  root.style.setProperty("--gold", accent);
   root.style.colorScheme = chosen === "light" || chosen === "sunset" ? "light" : "dark";
 }
