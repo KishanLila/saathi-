@@ -27,19 +27,25 @@ export function MemoryView({ botId = "" }: { botId?: string }) {
       <h2>Memory</h2>
       <p className="muted">Shared memories are used by every bot. A bot-specific memory stays with that bot.</p>
       <label>Search<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search memories" /></label>
-      <label>Category
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All</option>
-          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-      </label>
+      <div className="settings-card">
+        <button className="settings-row" onClick={() => setCategory("")}>
+          <span>All categories</span>
+          {!category && <span className="row-value">✓</span>}
+        </button>
+        {categories.map((item) => (
+          <button key={item} className="settings-row" onClick={() => setCategory(item)}>
+            <span>{item}</span>
+            {category === item && <span className="row-value">✓</span>}
+          </button>
+        ))}
+      </div>
       <label>Add a memory<input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Something to remember" /></label>
       <label>New category<input value={draftCategory} onChange={(e) => setDraftCategory(e.target.value)} /></label>
       {botId && (
-        <label className="check">
-          <input type="checkbox" checked={botOnly} onChange={(e) => setBotOnly(e.target.checked)} />
-          Only this bot
-        </label>
+        <div className="settings-row">
+          <span>Only this bot</span>
+          <button className={`pill-switch ${botOnly ? "on" : ""}`} aria-label="Only this bot" onClick={() => setBotOnly((value) => !value)} />
+        </div>
       )}
       <button
         className="primary"

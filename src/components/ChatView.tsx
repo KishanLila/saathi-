@@ -9,6 +9,7 @@ import { greetingKey, rememberDetected, t } from "../lib/i18n";
 import { helperById, moodFromChat, parseMentions } from "../mascots/cast";
 import { Avatar, BotFace } from "../mascots/Avatar";
 import { runChat } from "../providers";
+import { friendlyError } from "../lib/friendlyError";
 import { addLibraryFile, getLibraryBlob, type LibraryFile } from "../lib/library";
 import { loadSkillCache, saveSkillCache, slugify } from "../lib/skills";
 import { loadProfile, pendingProposals, saveProfile } from "../lib/profile";
@@ -296,6 +297,8 @@ export function ChatView({
         assistant.tools = result.tools;
         assistant.sources = result.sources;
         assistant.pendingDraft = result.draft;
+        assistant.providerContents = result.providerContents;
+        assistant.providerToolCalls = result.providerToolCalls;
         const html = extractHtmlPage(assistant.content);
         if (html) {
           const page = await saveHtmlPage(chat.title || "Report", html);
@@ -323,7 +326,7 @@ export function ChatView({
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      const fail: ChatMessage = { id: uid("msg"), role: "assistant", content: message, createdAt: Date.now(), error: true, persona: leaders[0].id };
+      const fail: ChatMessage = { id: uid("msg"), role: "assistant", content: friendlyError(message), errorDetail: message, createdAt: Date.now(), error: true, persona: leaders[0].id };
       chat = { ...chat, messages: [...chat.messages.filter((m) => m.content || m.role === "user"), fail], updatedAt: Date.now() };
       await refresh(chat);
       lastText = message;
@@ -564,6 +567,18 @@ export function ChatView({
                     ))}
                     {message.replyTo && <p className="muted">Reply</p>}
                     {message.role === "assistant" ? <Markdown text={message.content || (busy ? "…" : "")} /> : <p>{message.content}</p>}
+                    {message.error && message.errorDetail && (
+                      <details className="error-details">
+                        <summary>Details</summary>
+                        <pre>{message.errorDetail}</pre>
+                      </details>
+                    )}
+                    {message.error && (
+                      <button className="primary" onClick={() => {
+                        const previous = [...(active?.messages || [])].reverse().find((item) => item.role === "user");
+                        if (previous) void send(previous.content);
+                      }}>Retry</button>
+                    )}
                     {message.reactions?.length ? <p>{message.reactions.join(" ")}</p> : null}
                     {openMessage === message.id && (
                       <div className="msg-actions">

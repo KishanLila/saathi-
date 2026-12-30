@@ -2,8 +2,11 @@ import type { ChatMessage, StreamHandlers, ToolSpec } from "../types";
 
 export interface ProviderTurn {
   text: string;
-  toolCalls: { id: string; name: string; args: Record<string, unknown> }[];
+  toolCalls: { id: string; name: string; args: Record<string, unknown>; raw?: Record<string, unknown> }[];
   sources?: { title: string; url: string }[];
+  rawParts?: Record<string, unknown>[];
+  rawToolCalls?: Record<string, unknown>[];
+  providerContents?: { role: string; parts: Record<string, unknown>[] }[];
 }
 
 export interface ChatRequest {
@@ -12,6 +15,7 @@ export interface ChatRequest {
   tools: ToolSpec[];
   stream: boolean;
   handlers?: StreamHandlers;
+  geminiContents?: { role: string; parts: Record<string, unknown>[] }[];
 }
 
 export function dataUrlToBase64(dataUrl: string): { mimeType: string; data: string } {

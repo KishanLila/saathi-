@@ -338,6 +338,17 @@ export function MascotLayer({
             </div>
             <button className="icon-btn" onClick={() => setMenu(null)} aria-label="Close">×</button>
           </div>
+          <p className="hint">Switch character</p>
+          <div className="switcher compact">
+            {HELPERS.map((helper) => (
+              <button key={helper.id} className={helper.id === activeId ? "on" : ""} onClick={() => {
+                onPick(helper.id);
+                setMenu(helper);
+              }}>
+                <Avatar helper={helper} size={28} lite={useLite} />
+              </button>
+            ))}
+          </div>
           <button className="primary" onClick={() => {
             onPick(menu.id);
             onAction(menu, { id: "chat", label: "Quick chat", prompt: "" });

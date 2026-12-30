@@ -17,6 +17,10 @@ function toMessages(system: string, messages: ChatMessage[]) {
   const out: Record<string, unknown>[] = [{ role: "system", content: system }];
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") continue;
+    if (m.role === "assistant" && m.providerToolCalls?.length) {
+      out.push({ role: "assistant", content: m.content || null, tool_calls: m.providerToolCalls });
+      continue;
+    }
     if (m.images?.length) {
       out.push({
         role: m.role,
@@ -76,7 +80,7 @@ export async function openaiFollowup(
   messages.push({
     role: "assistant",
     content: assistantText || null,
-    tool_calls: calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })),
+    tool_calls: calls.map((c) => c.raw || { id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } }),
   });
   calls.forEach((c, i) => {
     messages.push({ role: "tool", tool_call_id: c.id, content: results[i] });
@@ -96,15 +100,18 @@ export async function openaiFollowup(
 }
 
 function readOpenaiTurn(json: {
-  choices?: { message?: { content?: string; tool_calls?: { id: string; function?: { name: string; arguments: string } }[] } }[];
+  choices?: { message?: { content?: string; tool_calls?: { id: string; function?: { name: string; arguments: string }; extra_content?: unknown }[] } }[];
 }): ProviderTurn {
   const message = json.choices?.[0]?.message;
+  const rawToolCalls = (message?.tool_calls || []) as unknown as Record<string, unknown>[];
   return {
     text: message?.content || "",
+    rawToolCalls,
     toolCalls: (message?.tool_calls || []).map((c) => ({
       id: c.id,
       name: c.function?.name || "",
       args: parseJsonArgs(c.function?.arguments || "{}"),
+      raw: c as unknown as Record<string, unknown>,
     })),
   };
 }

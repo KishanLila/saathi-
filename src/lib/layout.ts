@@ -4,7 +4,7 @@ import { isNativeApp } from "./native";
 export function phoneLayout(): boolean {
   if (isNativeApp()) return true;
   if (isDesktopApp()) return false;
-  return window.matchMedia("(max-width: 900px)").matches;
+  return window.matchMedia("(max-width: 767px)").matches;
 }
 
 export function applyLayoutClass(): boolean {

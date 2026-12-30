@@ -1,7 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { setClickThrough } from "../lib/desktop";
+import { loadSettings } from "../lib/settings";
 import { MascotLayer } from "../mascots/MascotLayer";
+import { OverlayChat } from "./OverlayChat";
 import type { Helper, HelperAction } from "../mascots/cast";
+import type { AppSettings } from "../types";
 
 export function DesktopOverlay({
   enabled,
@@ -10,6 +13,7 @@ export function DesktopOverlay({
   lite,
   onPick,
   onAction,
+  settings,
 }: {
   enabled: boolean;
   count: number;
@@ -17,13 +21,15 @@ export function DesktopOverlay({
   lite?: boolean;
   onPick: (id: string) => void;
   onAction: (helper: Helper, action: HelperAction) => void;
+  settings?: AppSettings;
 }) {
+  const [panel, setPanel] = useState(false);
   useEffect(() => {
     document.documentElement.classList.add("desktop-overlay");
     void setClickThrough(true);
     const onMove = (event: MouseEvent) => {
       const hit = document.elementFromPoint(event.clientX, event.clientY);
-      const over = Boolean(hit?.closest(".mascot, .mascot-menu"));
+      const over = Boolean(hit?.closest(".mascot, .mascot-menu, .overlay-chat, .mascot-close"));
       void setClickThrough(!over);
     };
     window.addEventListener("mousemove", onMove);
@@ -34,6 +40,24 @@ export function DesktopOverlay({
   }, []);
 
   return (
-    <MascotLayer enabled={enabled} count={count} activeId={activeId} lite={lite} onPick={onPick} onAction={onAction} />
+    <>
+      <MascotLayer
+        enabled={enabled}
+        count={count}
+        activeId={activeId}
+        lite={lite}
+        onPick={onPick}
+        onAction={(helper, action) => {
+          if (action.id === "chat" || action.label === "Quick chat") setPanel(true);
+          else onAction(helper, action);
+        }}
+      />
+      {panel && (
+        <div className="desktop-overlay-panel">
+          <OverlayChat settings={settings || loadSettings()} />
+          <button onClick={() => setPanel(false)}>Close</button>
+        </div>
+      )}
+    </>
   );
 }

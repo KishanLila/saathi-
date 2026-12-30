@@ -91,8 +91,9 @@ export function SettingsDialog({
         <div className="gb-dialog-body">
           <nav className="gb-dialog-tabs">
             {TABS.map((item) => (
-              <button key={item} className={tab === item ? "on" : ""} onClick={() => setTab(item)}>
-                {item}
+              <button key={item} className={tab === item ? "on" : ""} title={item} onClick={() => setTab(item)}>
+                <span className="tab-icon" aria-hidden="true">{item === "General" ? "⚙" : item === "Account" ? "☺" : item === "Usage" ? "◔" : item === "Bot" ? "▣" : item === "Permissions" ? "☰" : "▤"}</span>
+                <span className="tab-label">{item}</span>
               </button>
             ))}
           </nav>

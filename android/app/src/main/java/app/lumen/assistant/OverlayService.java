@@ -291,13 +291,20 @@ public class OverlayService extends Service {
         removePanel();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(0xF214181F);
-        box.setPadding(20, 20, 20, 20);
-        TextView title = new TextView(this);
-        title.setText(helperId.substring(0, 1).toUpperCase() + helperId.substring(1));
-        title.setTextColor(0xFFF3EFE6);
-        title.setTextSize(18f);
-        box.addView(title);
+        android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
+        card.setColor(0xF21C1C1C);
+        card.setCornerRadius(48f);
+        card.setStroke(2, 0xFF3A3A3A);
+        box.setBackground(card);
+        box.setPadding(16, 16, 16, 16);
+        try {
+            String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
+            JSONObject parsed = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
+            parsed.put("activeHelper", helperId);
+            getSharedPreferences(PREFS, 0).edit().putString("settingsJson", parsed.toString()).putString("activeHelper", helperId).apply();
+        } catch (Exception ignored) {
+            getSharedPreferences(PREFS, 0).edit().putString("activeHelper", helperId).apply();
+        }
 
         WebView web = new WebView(this);
         WebSettings settings = web.getSettings();
@@ -318,7 +325,7 @@ public class OverlayService extends Service {
                 String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
                 if (json != null && !json.isEmpty() && !url.contains("lumen=1")) {
                     view.evaluateJavascript("localStorage.setItem('lumen.settings.v1'," + JSONObject.quote(json) + ");", value ->
-                        view.loadUrl("https://appassets.androidplatform.net/assets/public/index.html?lumen=1#/overlay")
+                        view.loadUrl("https://appassets.androidplatform.net/assets/public/index.html?lumen=1#/overlay/" + helperId)
                     );
                 }
             }
@@ -329,20 +336,18 @@ public class OverlayService extends Service {
                 request.grant(request.getResources());
             }
         });
-        web.loadUrl("https://appassets.androidplatform.net/assets/public/index.html#/overlay");
+        web.loadUrl("https://appassets.androidplatform.net/assets/public/index.html#/overlay/" + helperId);
         box.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout row = new LinearLayout(this);
-        Button open = new Button(this);
-        open.setText("Open app");
+        Button open = styledButton("Open app", 0xFFF4F4F4, 0xFF121212);
         open.setOnClickListener(v -> {
             Intent launch = new Intent(this, MainActivity.class);
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(launch);
             removePanel();
         });
-        Button close = new Button(this);
-        close.setText("Close");
+        Button close = styledButton("Close", 0xFF2A2A2A, 0xFFF4F4F4);
         close.setOnClickListener(v -> removePanel());
         row.addView(open);
         row.addView(close);
@@ -357,6 +362,18 @@ public class OverlayService extends Service {
         windowManager.addView(box, params);
         panel = box;
         getSharedPreferences(PREFS, 0).edit().putString("activeHelper", helperId).apply();
+    }
+
+    private Button styledButton(String label, int background, int text) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(text);
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(background);
+        shape.setCornerRadius(40f);
+        button.setBackground(shape);
+        return button;
     }
 
     private View closeTarget;

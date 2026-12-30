@@ -30,6 +30,9 @@ export interface ChatMessage {
   replyTo?: string;
   reactions?: string[];
   pageId?: string;
+  errorDetail?: string;
+  providerContents?: { role: string; parts: Record<string, unknown>[] }[];
+  providerToolCalls?: Record<string, unknown>[];
 }
 
 export interface GmailDraft {
