@@ -90,7 +90,7 @@ export function defaultSettings(): AppSettings {
     voiceRate: 1,
     voicePitch: 1,
     cloudTtsKey: "",
-    theme: "dark",
+    theme: "pastel",
     accent: "#e8b86d",
     accentMode: "bot",
     spellCheck: true,
