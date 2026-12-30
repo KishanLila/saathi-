@@ -43,6 +43,7 @@ export function PluginsPage({ settings, onChange }: { settings: AppSettings; onC
       <h1>Plugins</h1>
       <p className="muted">Connect apps and services this bot can use.</p>
       <button className="primary" onClick={() => setManage(true)}>Your plugins · {connected} connected</button>
+      <p className="muted">Manage plugins and skills</p>
       <ConnectorsView settings={settings} onChange={onChange} />
       <h2>Saathi tools</h2>
       <div className="more-grid">

@@ -307,9 +307,6 @@ export function App() {
           onNew={addBot}
           onPatch={(id, partial) => commitBots(patchBot(bots, id, partial))}
           onDelete={(id) => commitBots(bots.filter((bot) => bot.id !== id || bot.main))}
-          onSettings={() => {
-            location.hash = "#/settings";
-          }}
         />
       );
     }
@@ -591,7 +588,7 @@ export function App() {
           </div>
         </div>
       )}
-      {!isDesktopApp() && (
+      {!settingsOpen && !isDesktopApp() && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}
@@ -600,7 +597,7 @@ export function App() {
           onAction={onAction}
         />
       )}
-      {isDesktopApp() && settings.helpersEnabled && (
+      {!settingsOpen && isDesktopApp() && settings.helpersEnabled && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}

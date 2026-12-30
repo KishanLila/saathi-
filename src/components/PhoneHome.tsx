@@ -10,7 +10,6 @@ export function PhoneHome({
   onNew,
   onPatch,
   onDelete,
-  onSettings,
 }: {
   bots: SaathiBot[];
   query: string;
@@ -19,7 +18,6 @@ export function PhoneHome({
   onNew: () => void;
   onPatch: (id: string, partial: Partial<SaathiBot>) => void;
   onDelete: (id: string) => void;
-  onSettings: () => void;
 }) {
   const [menu, setMenu] = useState<SaathiBot | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -32,11 +30,8 @@ export function PhoneHome({
   return (
     <div className="phone-home">
       <header className="phone-home-head">
-        <strong>Saathi</strong>
-        <div className="row-actions">
-          <button onClick={onSettings}>Settings</button>
-          <button className="primary" onClick={onNew}>New Bot</button>
-        </div>
+        <span />
+        <button className="primary" onClick={onNew}>New Bot</button>
       </header>
       <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search" />
       <div className="phone-chat-list">
