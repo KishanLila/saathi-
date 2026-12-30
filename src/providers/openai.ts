@@ -17,6 +17,21 @@ function toMessages(system: string, messages: ChatMessage[]) {
   const out: Record<string, unknown>[] = [{ role: "system", content: system }];
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") continue;
+    if (m.role === "assistant" && m.providerMessages?.length) {
+      out.push(...m.providerMessages);
+      if (m.content && m.providerMessages[m.providerMessages.length - 1]?.content !== m.content) {
+        out.push({ role: "assistant", content: m.content });
+      }
+      continue;
+    }
+    if (m.role === "assistant" && m.providerToolCalls?.length) {
+      out.push({ role: "assistant", content: null, tool_calls: m.providerToolCalls });
+      m.providerToolCalls.forEach((call, index) => {
+        out.push({ role: "tool", tool_call_id: String(call.id || ""), content: m.tools?.[index]?.result || "" });
+      });
+      if (m.content) out.push({ role: "assistant", content: m.content });
+      continue;
+    }
     if (m.images?.length) {
       out.push({
         role: m.role,
@@ -72,15 +87,17 @@ export async function openaiFollowup(
   results: string[],
 ): Promise<ProviderTurn> {
   const { url, key, model } = endpoint(settings);
-  const messages = toMessages(req.system, req.messages);
+  const history = toMessages(req.system, req.messages);
+  const messages = req.openaiMessages?.length ? [...req.openaiMessages] : [...history];
   messages.push({
     role: "assistant",
     content: assistantText || null,
-    tool_calls: calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })),
+    tool_calls: calls.map((c) => c.raw || { id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } }),
   });
   calls.forEach((c, i) => {
     messages.push({ role: "tool", tool_call_id: c.id, content: results[i] });
   });
+  req.openaiMessages = messages;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
@@ -92,19 +109,26 @@ export async function openaiFollowup(
     signal: req.handlers?.signal,
   });
   if (!res.ok) throw new Error(await readError(res));
-  return readOpenaiTurn(await res.json());
+  const turn = readOpenaiTurn(await res.json());
+  const extras = (req.openaiMessages || messages).slice(history.length);
+  if (turn.text) extras.push({ role: "assistant", content: turn.text });
+  turn.providerMessages = extras;
+  return turn;
 }
 
 function readOpenaiTurn(json: {
-  choices?: { message?: { content?: string; tool_calls?: { id: string; function?: { name: string; arguments: string } }[] } }[];
+  choices?: { message?: { content?: string; tool_calls?: { id: string; function?: { name: string; arguments: string }; extra_content?: unknown }[] } }[];
 }): ProviderTurn {
   const message = json.choices?.[0]?.message;
+  const rawToolCalls = (message?.tool_calls || []) as unknown as Record<string, unknown>[];
   return {
     text: message?.content || "",
+    rawToolCalls,
     toolCalls: (message?.tool_calls || []).map((c) => ({
       id: c.id,
       name: c.function?.name || "",
       args: parseJsonArgs(c.function?.arguments || "{}"),
+      raw: c as unknown as Record<string, unknown>,
     })),
   };
 }

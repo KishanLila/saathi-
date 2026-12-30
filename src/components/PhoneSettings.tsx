@@ -178,6 +178,11 @@ export function PhoneSettings({
           <span>Bot's computer</span>
           <span className="chevron">›</span>
         </button>
+        <button className="settings-row" onClick={() => onOpen("characters")}>
+          <span>Characters</span>
+          <span className="row-value">{settings.activeHelper}</span>
+          <span className="chevron">›</span>
+        </button>
       </div>
       {sheet && (
         <div className="gb-dialog-backdrop" onClick={() => setSheet("")}>

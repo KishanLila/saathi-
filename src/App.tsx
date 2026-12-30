@@ -18,6 +18,7 @@ import { ParcelsView } from "./components/ParcelsView";
 import { PhoneBotProfile } from "./components/PhoneBotProfile";
 import { PhoneHome } from "./components/PhoneHome";
 import { PhoneSettings } from "./components/PhoneSettings";
+import { PhoneSettingsPage } from "./components/PhoneSettingsPage";
 import { PluginsPage } from "./components/PluginsPage";
 import { PricesView } from "./components/PricesView";
 import { RoutinesView } from "./components/RoutinesView";
@@ -61,6 +62,7 @@ function currentTab(): string {
   const hash = location.hash.replace("#/", "") || "";
   if (hash.startsWith("overlay") || hash === "desktop-overlay" || hash === "android-characters") return hash;
   if (!hash) return phoneLayout() ? "home" : "chat";
+  if (hash === "settings" || hash.startsWith("settings/")) return "settings";
   return PAGES.includes(hash) ? hash : "chat";
 }
 
@@ -68,6 +70,7 @@ export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [bots, setBots] = useState<SaathiBot[]>(() => loadBots(loadSettings().botName));
   const [tab, setTab] = useState(currentTab);
+  const [hashTick, setHashTick] = useState(0);
   const [draft, setDraft] = useState("");
   const [attach, setAttach] = useState<LibraryFile | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -105,6 +108,11 @@ export function App() {
       void listChats().then((rows) => {
         setChats(rows);
         setActiveChatId((current) => {
+          const opened = localStorage.getItem("saathi.openChat");
+          if (opened && rows.some((chat) => chat.id === opened)) {
+            localStorage.removeItem("saathi.openChat");
+            return opened;
+          }
           const botId = settings.activeBotId || "saathi";
           if (current && rows.some((chat) => chat.id === current && (chat.botId || "saathi") === botId)) return current;
           return rows.find((chat) => (chat.botId || "saathi") === botId && !chat.archived)?.id || "";
@@ -180,7 +188,7 @@ export function App() {
   }, [settings]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 900px)");
+    const mq = window.matchMedia("(max-width: 767px)");
     const sync = () => setMobile(applyLayoutClass());
     sync();
     mq.addEventListener("change", sync);
@@ -191,6 +199,7 @@ export function App() {
     const onHash = () => {
       const next = currentTab();
       setTab(next);
+      setHashTick((n) => n + 1);
       window.scrollTo(0, 0);
       if (next === "settings" && !phoneLayout()) setSettingsOpen(true);
     };
@@ -220,7 +229,8 @@ export function App() {
       const meta = event.ctrlKey || event.metaKey;
       if (meta && event.key === ",") {
         event.preventDefault();
-        setSettingsOpen(true);
+        if (phoneLayout() || isNativeApp()) location.hash = "#/settings";
+        else setSettingsOpen(true);
       }
       if (meta && event.shiftKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
@@ -404,7 +414,7 @@ export function App() {
   const overlay = tab.startsWith("overlay") || tab === "desktop-overlay" || tab === "android-characters";
   const page = useMemo(() => {
     if (tab.startsWith("overlay-setup")) return <OverlaySetup settings={settings} onChange={setSettings} />;
-    if (tab.startsWith("overlay")) return <OverlayChat settings={settings} />;
+    if (tab.startsWith("overlay")) return <OverlayChat settings={settings} onSettings={setSettings} />;
     if (tab === "home") {
       return (
         <PhoneHome
@@ -453,13 +463,32 @@ export function App() {
             if (row === "skills") location.hash = "#/skills";
             if (row === "telegram") {
               setSettingsTab("Bot");
-              setSettingsOpen(true);
+              if (phoneLayout() || isNativeApp()) location.hash = "#/settings";
+              else setSettingsOpen(true);
             }
           }}
         />
       );
     }
     if (tab === "settings" && mobile) {
+      const page = location.hash.replace("#/", "").split("/")[1] || "";
+      if (page === "permissions") {
+        return <PermissionSettings settings={settings} onSettings={setSettings} onClose={() => { location.hash = "#/settings"; }} />;
+      }
+      if (page) {
+        return (
+          <PhoneSettingsPage
+            page={page}
+            settings={settings}
+            onChange={setSettings}
+            onBack={() => { location.hash = "#/settings"; }}
+            onSignedOut={() => {
+              setSignedGate(true);
+              location.hash = "#/settings";
+            }}
+          />
+        );
+      }
       return (
         <PhoneSettings
           settings={settings}
@@ -478,25 +507,7 @@ export function App() {
           }}
           onPatch={(partial) => setSettings((s) => ({ ...s, ...partial }))}
           onOpen={(id) => {
-            if (id === "plugins") location.hash = "#/plugins";
-            else if (id === "vault") {
-              setSettingsTab("Vault");
-              setSettingsOpen(true);
-            } else if (id === "permissions") {
-              setPermissionSettingsOpen(true);
-            } else if (id === "usage") {
-              setSettingsTab("Usage");
-              setSettingsOpen(true);
-            } else if (id === "computer" || id === "timezone" || id === "memory" || id === "texting" || id === "keys") {
-              setSettingsTab("Bot");
-              setSettingsOpen(true);
-            } else if (id === "account" || id === "devices") {
-              setSettingsTab("Account");
-              setSettingsOpen(true);
-            } else if (id === "appearance" || id === "language") {
-              setSettingsTab("General");
-              setSettingsOpen(true);
-            }
+            location.hash = `#/settings/${id}`;
           }}
         />
       );
@@ -547,13 +558,16 @@ export function App() {
         onChatId={setActiveChatId}
       />
     );
-  }, [tab, settings, draft, attach, bots, activeBot, query, mobile, activeChatId]);
+  }, [tab, settings, draft, attach, bots, activeBot, query, mobile, activeChatId, hashTick]);
 
   function onAction(helper: Helper, action: HelperAction) {
     setSettings((s) => ({ ...s, activeHelper: helper.id }));
     if (action.navigate) location.hash = action.navigate;
     if (action.run === "mail") location.hash = "#/routines";
-    if (action.run === "settings") setSettingsOpen(true);
+    if (action.run === "settings") {
+      if (phoneLayout() || isNativeApp()) location.hash = "#/settings";
+      else setSettingsOpen(true);
+    }
     if (action.prompt) {
       location.hash = "#/chat";
       setDraft(action.prompt);
@@ -579,6 +593,7 @@ export function App() {
   if (tab === "desktop-overlay") {
     return (
       <DesktopOverlay
+        settings={settings}
         enabled={settings.helpersEnabled}
         count={settings.helperCount}
         activeId={settings.activeHelper}
@@ -760,9 +775,9 @@ export function App() {
         </button>
         {accountOpen && (
           <div className="gb-account-menu">
-            <button onClick={() => { setSettingsTab("Usage"); setSettingsOpen(true); setAccountOpen(false); }}>Weekly usage</button>
+            <button onClick={() => { setAccountOpen(false); if (phoneLayout() || isNativeApp()) location.hash = "#/settings/usage"; else { setSettingsTab("Usage"); setSettingsOpen(true); } }}>Weekly usage</button>
             <button onClick={() => { location.hash = "#/overlay-setup"; setAccountOpen(false); }}>Get the mobile app</button>
-            <button onClick={() => { setSettingsTab("General"); setSettingsOpen(true); setAccountOpen(false); }}>Settings</button>
+            <button onClick={() => { setAccountOpen(false); if (phoneLayout() || isNativeApp()) location.hash = "#/settings"; else { setSettingsTab("General"); setSettingsOpen(true); } }}>Settings</button>
             <button onClick={() => setMoreOpen((v) => !v)}>More</button>
             {moreOpen && (
               <div className="gb-more">
@@ -773,7 +788,7 @@ export function App() {
                 <button onClick={() => alert("Saathi is a personal companion. Helpers: Nova the robot, Bolt the lion, Mailo the dog, Tika the cat, and Scout the bird.")}>About</button>
               </div>
             )}
-            <button onClick={() => { setSettingsTab("Account"); setSettingsOpen(true); setAccountOpen(false); }}>Add account</button>
+            <button onClick={() => { setAccountOpen(false); if (phoneLayout() || isNativeApp()) location.hash = "#/settings/account"; else { setSettingsTab("Account"); setSettingsOpen(true); } }}>Add account</button>
             <button onClick={() => { setAccountOpen(false); setSignOutOpen(true); }}>Sign out</button>
           </div>
         )}
@@ -842,7 +857,7 @@ export function App() {
           }}
         />
       )}
-      {settingsOpen && (
+      {settingsOpen && !mobile && !isNativeApp() && (
         <SettingsDialog
           settings={settings}
           onChange={setSettings}
