@@ -11,6 +11,10 @@ import type { AppSettings, AskMode, LocalMode, ProviderId } from "../types";
 import { AboutMeView } from "./AboutMeView";
 import { Logo } from "./Logo";
 import { loadAccount, saveAccount } from "../lib/account";
+import { clearRememberedSession, rememberSession } from "../lib/secureSession";
+import { saveAccountFile } from "../lib/accountFile";
+import { sealAccount } from "../lib/loginCrypto";
+import { reencryptSyncFiles } from "../lib/reencrypt";
 import { makeLinkPayload, syncAccount } from "../lib/sync";
 import { isDesktopApp, setAutostart } from "../lib/desktop";
 import { MemoryView } from "./MemoryView";
@@ -207,6 +211,7 @@ export function SettingsDialog({
                 {qr && <img src={qr} alt="Encrypted setup QR" width={180} height={180} />}
                 {linkText && <textarea readOnly rows={3} value={linkText} />}
                 <p className="hint">The QR holds the encrypted GitHub setup. The other device still needs the passphrase.</p>
+                <ChangePassword settings={settings} onSettings={onChange} />
                 <button onClick={() => setSignOutAsk(true)}>Sign out</button>
                 {signOutAsk && (
                   <div className="card confirm-dialog">
@@ -215,7 +220,8 @@ export function SettingsDialog({
                       <button onClick={() => setSignOutAsk(false)}>Cancel</button>
                       <button className="primary" onClick={() => {
                         saveAccount({ ...account, signedIn: false, localOnly: false });
-                        patch({ githubToken: "" });
+                        void clearRememberedSession();
+                        patch({ githubToken: "", resultsPassphrase: "" });
                         setSignOutAsk(false);
                         onSignedOut?.();
                       }}>Sign out</button>
@@ -275,7 +281,10 @@ export function SettingsDialog({
                 {settings.provider === "xai" && <label>Model<select value={settings.models.xai} onChange={(e) => patch({ models: { ...settings.models, xai: e.target.value } })}>{XAI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
                 <label>System prompt<textarea rows={4} value={settings.systemPrompt} onChange={(e) => patch({ systemPrompt: e.target.value })} /></label>
                 <label className="check"><input type="checkbox" checked={settings.helpersEnabled} onChange={(e) => patch({ helpersEnabled: e.target.checked })} /> Show roaming helpers</label>
-                <label>How many roam<input type="number" min={1} max={5} value={settings.helperCount} onChange={(e) => patch({ helperCount: Number(e.target.value) })} /></label>
+                <label>Character size {settings.characterSize}<input type="range" min="40" max="96" step="2" value={settings.characterSize} onChange={(e) => patch({ characterSize: Number(e.target.value) })} /></label>
+                <label className="check"><input type="checkbox" checked={settings.characterStay} onChange={(e) => patch({ characterStay: e.target.checked })} /> Stay still</label>
+                <label className="check"><input type="checkbox" checked={settings.characterRoam} onChange={(e) => patch({ characterRoam: e.target.checked })} /> Roam near the spot where I drop it</label>
+                <label className="check"><input type="checkbox" checked={settings.roamOthers} onChange={(e) => patch({ roamOthers: e.target.checked, helperCount: e.target.checked ? 5 : 1 })} /> Also show the other characters</label>
                 <label className="check"><input type="checkbox" checked={settings.lite2d} onChange={(e) => patch({ lite2d: e.target.checked })} /> Lite 2D mode</label>
                 <p className="hint">Lite 2D mode draws flat characters for low-end phones and devices without WebGL.</p>
                 <label className="check"><input type="checkbox" checked={settings.autoSpeak} onChange={(e) => patch({ autoSpeak: e.target.checked })} /> Speak every reply aloud</label>
@@ -389,6 +398,46 @@ export function SettingsDialog({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ChangePassword({ settings, onSettings }: { settings: AppSettings; onSettings: (next: AppSettings) => void }) {
+  const [email, setEmail] = useState("");
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [status, setStatus] = useState("");
+  return (
+    <div className="card">
+      <strong>Change password</strong>
+      <label>Login ID (email)<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label>Current password<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
+      <label>New password<input type="password" value={next} onChange={(e) => setNext(e.target.value)} /></label>
+      <button onClick={() => {
+        void (async () => {
+          try {
+            if (current !== settings.resultsPassphrase) throw new Error("Current password does not match.");
+            if (next.length < 10) throw new Error("Use a strong unique password of at least 10 characters.");
+            const bundle = {
+              githubOwner: settings.githubOwner,
+              githubRepo: settings.githubRepo,
+              githubBranch: settings.githubBranch,
+              githubToken: settings.githubToken,
+              syncPassphrase: next,
+            };
+            await reencryptSyncFiles(settings, current, next);
+            const file = await sealAccount(email, next, bundle);
+            const updated = { ...settings, resultsPassphrase: next };
+            await saveAccountFile(updated, file);
+            await rememberSession(bundle);
+            onSettings(updated);
+            setStatus("Password changed.");
+          } catch (err) {
+            setStatus(err instanceof Error ? err.message : String(err));
+          }
+        })();
+      }}>Save new password</button>
+      {status && <p className="hint">{status}</p>}
     </div>
   );
 }

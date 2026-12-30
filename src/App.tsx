@@ -30,6 +30,7 @@ import { StudyView } from "./components/StudyView";
 import { TrainsView } from "./components/TrainsView";
 import { WhatsAppView } from "./components/WhatsAppView";
 import { loadAccount, needsSignIn, saveAccount } from "./lib/account";
+import { loadRememberedSession, clearRememberedSession } from "./lib/secureSession";
 import { botById, createBot, createGroup, hiddenBots, loadBots, patchBot, saveBots, visibleBots, type SaathiBot } from "./lib/bots";
 import { PointChat } from "./components/PointChat";
 import { isDesktopApp, notifyDesktop, openMainWindow } from "./lib/desktop";
@@ -86,6 +87,7 @@ export function App() {
   const [detailsWidth, setDetailsWidth] = useState(340);
   const [dragBot, setDragBot] = useState("");
   const [signedGate, setSignedGate] = useState(() => needsSignIn());
+  const [sessionReady, setSessionReady] = useState(() => !needsSignIn());
   const [permissionGate, setPermissionGate] = useState(() => isNativeApp() && !permissionsOnboarded());
   const [permissionSettingsOpen, setPermissionSettingsOpen] = useState(false);
   const [permissionBanner, setPermissionBanner] = useState(false);
@@ -259,6 +261,36 @@ export function App() {
     };
     window.addEventListener("beforeinstallprompt", handler);
     return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  useEffect(() => {
+    const toggle = () => setSettings((current) => ({ ...current, helpersEnabled: !current.helpersEnabled }));
+    window.addEventListener("saathi-toggle-roam", toggle);
+    return () => window.removeEventListener("saathi-toggle-roam", toggle);
+  }, []);
+
+  useEffect(() => {
+    if (!needsSignIn()) {
+      setSessionReady(true);
+      return;
+    }
+    void loadRememberedSession().then((bundle) => {
+      if (!bundle) {
+        setSessionReady(true);
+        return;
+      }
+      setSettings((current) => ({
+        ...current,
+        githubOwner: bundle.githubOwner,
+        githubRepo: bundle.githubRepo,
+        githubBranch: bundle.githubBranch || current.githubBranch,
+        githubToken: bundle.githubToken,
+        resultsPassphrase: bundle.syncPassphrase,
+      }));
+      saveAccount({ ...loadAccount(), signedIn: true, localOnly: false });
+      setSignedGate(false);
+      setSessionReady(true);
+    }).catch(() => setSessionReady(true));
   }, []);
 
   useEffect(() => {
@@ -444,6 +476,7 @@ export function App() {
               return next;
             });
           }}
+          onPatch={(partial) => setSettings((s) => ({ ...s, ...partial }))}
           onOpen={(id) => {
             if (id === "plugins") location.hash = "#/plugins";
             else if (id === "vault") {
@@ -586,6 +619,14 @@ export function App() {
         onSettings={setSettings}
         onClose={() => setPermissionSettingsOpen(false)}
       />
+    );
+  }
+
+  if (!sessionReady) {
+    return (
+      <div className="signin">
+        <p className="muted">Opening Saathi…</p>
+      </div>
     );
   }
 
@@ -834,7 +875,8 @@ export function App() {
               <button onClick={() => setSignOutOpen(false)}>Cancel</button>
               <button className="primary" onClick={() => {
                 saveAccount({ ...loadAccount(), signedIn: false, localOnly: false });
-                setSettings((s) => ({ ...s, githubToken: "" }));
+                void clearRememberedSession();
+                setSettings((s) => ({ ...s, githubToken: "", resultsPassphrase: "" }));
                 setSignOutOpen(false);
                 setSignedGate(true);
               }}>Sign out</button>
@@ -865,7 +907,7 @@ export function App() {
           }}
         />
       )}
-      {!settingsOpen && !detailsOpen && !mobile && tab !== "settings" && tab !== "profile" && tab !== "chat" && !isDesktopApp() && (
+      {!settingsOpen && !detailsOpen && tab !== "settings" && tab !== "profile" && tab !== "chat" && !isDesktopApp() && (
         <MascotLayer
           enabled={settings.helpersEnabled}
           count={settings.helperCount}

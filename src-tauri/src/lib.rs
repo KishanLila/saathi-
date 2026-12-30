@@ -63,6 +63,30 @@ fn open_point_chat(app: &AppHandle) {
         .build();
 }
 
+#[tauri::command]
+fn save_session(value: String) -> Result<(), String> {
+    keyring::Entry::new("saathi", "session")
+        .and_then(|entry| entry.set_password(&value))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_session() -> Result<String, String> {
+    match keyring::Entry::new("saathi", "session").and_then(|entry| entry.get_password()) {
+        Ok(value) => Ok(value),
+        Err(keyring::Error::NoEntry) => Ok(String::new()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+#[tauri::command]
+fn clear_session() -> Result<(), String> {
+    match keyring::Entry::new("saathi", "session").and_then(|entry| entry.delete_credential()) {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -80,16 +104,25 @@ pub fn run() {
             Some(vec!["--hidden"]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_autostart, notify, set_click_through, open_main])
+        .invoke_handler(tauri::generate_handler![set_autostart, notify, set_click_through, open_main, save_session, load_session, clear_session])
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Open Saathi", true, None::<&str>)?;
+            let roam = MenuItem::with_id(app, "roam", "Show or hide roaming character", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let menu = Menu::with_items(app, &[&show, &roam, &quit])?;
             let _tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("Saathi")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_main(app),
+                    "roam" => {
+                        if let Some(window) = app.get_webview_window("overlay") {
+                            let _ = window.eval("window.dispatchEvent(new Event('saathi-toggle-roam'))");
+                        }
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.eval("window.dispatchEvent(new Event('saathi-toggle-roam'))");
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })

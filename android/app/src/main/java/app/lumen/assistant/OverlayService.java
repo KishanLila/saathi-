@@ -51,6 +51,8 @@ public class OverlayService extends Service {
     public static final String ACTION_STOP = "app.lumen.assistant.OVERLAY_STOP";
     public static final String ACTION_SYNC = "app.lumen.assistant.OVERLAY_SYNC";
     public static final String ACTION_BUBBLE = "app.lumen.assistant.OVERLAY_BUBBLE";
+    public static final String ACTION_HIDE = "app.lumen.assistant.OVERLAY_HIDE";
+    public static final String ACTION_SHOW = "app.lumen.assistant.OVERLAY_SHOW";
     private static final String CHANNEL = "lumen_overlay";
     private static boolean running = false;
 
@@ -119,6 +121,15 @@ public class OverlayService extends Service {
         if (ACTION_STOP.equals(action)) {
             stopSelf();
             return START_NOT_STICKY;
+        }
+        if (ACTION_HIDE.equals(action)) {
+            getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
+            rebuildWalkers();
+            startForeground(42, notification("Helpers are hidden"));
+            return START_STICKY;
+        }
+        if (ACTION_SHOW.equals(action)) {
+            getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", false).apply();
         }
         startForeground(42, notification("Helpers are walking on your screen"));
         if (!Settings.canDrawOverlays(this)) {
@@ -228,10 +239,11 @@ public class OverlayService extends Service {
             }
         });
         web.loadUrl("https://appassets.androidplatform.net/assets/public/index.html#/android-characters");
-        stageParams = overlayParams(metrics.widthPixels, Math.round(168 * metrics.density));
-        stageParams.gravity = Gravity.BOTTOM | Gravity.START;
-        stageParams.x = 0;
-        stageParams.y = 0;
+        int size = Math.round(72 * metrics.density);
+        stageParams = overlayParams(size, size);
+        stageParams.gravity = Gravity.TOP | Gravity.START;
+        stageParams.x = Math.max(8, metrics.widthPixels - size - 16);
+        stageParams.y = Math.max(80, metrics.heightPixels - size - 180);
         windowManager.addView(web, stageParams);
         characterStage = web;
     }
@@ -245,6 +257,7 @@ public class OverlayService extends Service {
         }
         walkers.clear();
         removeCharacterStage();
+        if (getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false)) return;
         if (!liteCharacters()) {
             try {
                 showCharacterStage();
@@ -254,7 +267,7 @@ public class OverlayService extends Service {
             }
         }
         SharedPreferences prefs = getSharedPreferences(PREFS, 0);
-        int count = Math.max(1, Math.min(5, prefs.getInt("helperCount", 5)));
+        int count = prefs.getBoolean("roamOthers", false) ? Math.max(1, Math.min(5, prefs.getInt("helperCount", 1))) : 1;
         String[] ids = { "nova", "bolt", "mailo", "tika", "scout" };
         int[] colors = { 0xFFE8B86D, 0xFFF0C14A, 0xFF7EB6FF, 0xFFF0A0C0, 0xFF7DDBB0 };
         int[] accents = { 0xFFFFF1D2, 0xFFFFF4CC, 0xFFE5F1FF, 0xFFFFE6F0, 0xFFE5FFF4 };
@@ -262,7 +275,8 @@ public class OverlayService extends Service {
         for (int i = 0; i < count; i++) {
             HelperView view = new HelperView(this);
             view.setPalette(colors[i], accents[i]);
-            WindowManager.LayoutParams params = overlayParams(72, 72);
+            int size = Math.round(60 * metrics.density);
+            WindowManager.LayoutParams params = overlayParams(size, size);
             params.gravity = Gravity.TOP | Gravity.START;
             params.x = 24 + i * 70;
             params.y = Math.max(180, metrics.heightPixels / 3 + (i % 3) * 90);
@@ -343,6 +357,34 @@ public class OverlayService extends Service {
         windowManager.addView(box, params);
         panel = box;
         getSharedPreferences(PREFS, 0).edit().putString("activeHelper", helperId).apply();
+    }
+
+    private View closeTarget;
+
+    private void showCloseTarget() {
+        if (closeTarget != null) return;
+        TextView target = new TextView(this);
+        target.setText("×");
+        target.setTextColor(0xFFFFFFFF);
+        target.setTextSize(28f);
+        target.setGravity(Gravity.CENTER);
+        target.setBackgroundColor(0xE62A2A2A);
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int size = Math.round(64 * metrics.density);
+        WindowManager.LayoutParams params = overlayParams(size, size);
+        params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        params.y = Math.round(28 * metrics.density);
+        windowManager.addView(target, params);
+        closeTarget = target;
+    }
+
+    private void hideCloseTarget() {
+        if (closeTarget == null) return;
+        try {
+            windowManager.removeView(closeTarget);
+        } catch (Exception ignored) {
+        }
+        closeTarget = null;
     }
 
     private void removePanel() {
@@ -490,11 +532,15 @@ public class OverlayService extends Service {
     private Notification notification(String text) {
         Intent launch = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE);
+        boolean hidden = getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false);
+        Intent toggle = new Intent(this, OverlayService.class).setAction(hidden ? ACTION_SHOW : ACTION_HIDE);
+        PendingIntent togglePending = PendingIntent.getService(this, 7, toggle, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Saathi helpers")
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pending)
+            .addAction(0, hidden ? "Show helpers" : "Hide helpers", togglePending)
             .setOngoing(true)
             .setSilent(true)
             .build();
@@ -554,12 +600,51 @@ public class OverlayService extends Service {
             handler.post(() -> {
                 if (characterStage == null || stageParams == null) return;
                 DisplayMetrics metrics = getResources().getDisplayMetrics();
-                stageParams.height = Math.round((open ? 460 : 168) * metrics.density);
+                int size = Math.round((open ? 280 : 72) * metrics.density);
+                stageParams.width = size;
+                stageParams.height = size;
                 try {
                     windowManager.updateViewLayout(characterStage, stageParams);
                 } catch (Exception ignored) {
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void place(int x, int y, int size) {
+            handler.post(() -> {
+                if (characterStage == null || stageParams == null) return;
+                float density = getResources().getDisplayMetrics().density;
+                stageParams.x = Math.round(x * density);
+                stageParams.y = Math.round(y * density);
+                stageParams.width = Math.round(size * density);
+                stageParams.height = Math.round(size * density);
+                try {
+                    windowManager.updateViewLayout(characterStage, stageParams);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setDragging(boolean dragging) {
+            handler.post(() -> {
+                if (dragging) showCloseTarget();
+                else hideCloseTarget();
+            });
+        }
+
+        @JavascriptInterface
+        public void hideHelpers() {
+            handler.post(() -> {
+                getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
+                rebuildWalkers();
+            });
+        }
+
+        @JavascriptInterface
+        public void openChat() {
+            handler.post(() -> openPanel(getSharedPreferences(PREFS, 0).getString("activeHelper", "nova")));
         }
     }
 
