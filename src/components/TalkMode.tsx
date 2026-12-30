@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getSpeechRecognition, speakText, speechSupported, stopSpeaking, transcribeFallback, recordUntilStop } from "../lib/voice";
 import { Avatar } from "../mascots/Avatar";
 import { helperById } from "../mascots/cast";
+import { setCharacterPresence } from "../mascots/presence";
 import { t } from "../lib/i18n";
 import type { AppSettings } from "../types";
 
@@ -17,6 +18,9 @@ export function TalkMode({
   const helper = helperById(settings.activeHelper);
   const [phase, setPhase] = useState<"idle" | "listen" | "think" | "speak">("idle");
   const talkMood = phase === "listen" ? "listen" : phase === "think" ? "think" : phase === "speak" ? "talk" : "idle";
+  useEffect(() => {
+    setCharacterPresence({ mood: talkMood, helperId: helper.id });
+  }, [talkMood, helper.id]);
   const [heard, setHeard] = useState("");
   const [reply, setReply] = useState("");
   const stopRef = useRef(false);

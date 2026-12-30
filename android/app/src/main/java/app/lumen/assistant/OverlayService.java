@@ -192,7 +192,7 @@ public class OverlayService extends Service {
         String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
         if (json == null || json.isEmpty()) return false;
         try {
-            return new JSONObject(json).optBoolean("lite2d", false);
+            return true;
         } catch (Exception ignored) {
             return false;
         }
@@ -258,17 +258,15 @@ public class OverlayService extends Service {
         walkers.clear();
         removeCharacterStage();
         if (getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false)) return;
-        if (!liteCharacters()) {
-            try {
-                showCharacterStage();
-                return;
-            } catch (Exception ignored) {
-                removeCharacterStage();
-            }
+        try {
+            showCharacterStage();
+            return;
+        } catch (Exception ignored) {
+            removeCharacterStage();
         }
         SharedPreferences prefs = getSharedPreferences(PREFS, 0);
         int count = prefs.getBoolean("roamOthers", false) ? Math.max(1, Math.min(5, prefs.getInt("helperCount", 1))) : 1;
-        String[] ids = { "nova", "bolt", "mailo", "tika", "scout" };
+        String[] ids = { "raja", "gaju", "mira", "pando", "ullu" };
         int[] colors = { 0xFFE8B86D, 0xFFF0C14A, 0xFF7EB6FF, 0xFFF0A0C0, 0xFF7DDBB0 };
         int[] accents = { 0xFFFFF1D2, 0xFFFFF4CC, 0xFFE5F1FF, 0xFFFFE6F0, 0xFFE5FFF4 };
         DisplayMetrics metrics = getResources().getDisplayMetrics();
@@ -287,7 +285,18 @@ public class OverlayService extends Service {
         }
     }
 
-    private void openPanel(String helperId) {
+    private String migrateHelper(String helperId) {
+        if ("nova".equals(helperId) || "pixel".equals(helperId)) return "raja";
+        if ("bolt".equals(helperId)) return "gaju";
+        if ("mailo".equals(helperId)) return "mira";
+        if ("tika".equals(helperId)) return "pando";
+        if ("scout".equals(helperId)) return "ullu";
+        if (helperId == null || helperId.isEmpty()) return "raja";
+        return helperId;
+    }
+
+    private void openPanel(String rawHelperId) {
+        String helperId = migrateHelper(rawHelperId);
         removePanel();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -661,7 +670,7 @@ public class OverlayService extends Service {
 
         @JavascriptInterface
         public void openChat() {
-            handler.post(() -> openPanel(getSharedPreferences(PREFS, 0).getString("activeHelper", "nova")));
+            handler.post(() -> openPanel(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja"))));
         }
     }
 

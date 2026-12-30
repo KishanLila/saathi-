@@ -141,7 +141,9 @@ async function applyItem(item: SyncItem, passphrase: string): Promise<void> {
   if (item.kind === "summaries") saveSummaries(item.payload as ChatSummary[]);
   if (item.kind === "characters") {
     const chars = item.payload as { activeHelper: string; helperCount: number; helpersEnabled: boolean; activeBotId: string };
-    saveSettings({ ...loadSettings(), ...chars });
+    const { migrateCharacterId } = await import("../mascots/cast");
+    const { migrateBotId } = await import("./bots");
+    saveSettings({ ...loadSettings(), ...chars, activeHelper: migrateCharacterId(chars.activeHelper), activeBotId: migrateBotId(chars.activeBotId) });
   }
   if (item.kind === "devices") {
     const account = loadAccount();

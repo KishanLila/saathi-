@@ -1,4 +1,6 @@
 import type { AppSettings } from "../types";
+import { migrateCharacterId } from "../mascots/cast";
+import { migrateBotId } from "./bots";
 
 const KEY = "lumen.settings.v1";
 
@@ -72,8 +74,8 @@ export function defaultSettings(): AppSettings {
     systemPrompt: DEFAULT_SYSTEM,
     helpersEnabled: true,
     helperCount: 1,
-    activeHelper: "nova",
-    lite2d: false,
+    activeHelper: "raja",
+    lite2d: true,
     characterSize: 60,
     characterRoam: true,
     characterStay: false,
@@ -145,8 +147,9 @@ export function loadSettings(): AppSettings {
       roamOthers: parsed.roamOthers ?? base.roamOthers,
       characterX: parsed.characterX ?? base.characterX,
       characterY: parsed.characterY ?? base.characterY,
-      activeHelper: parsed.activeHelper === "pixel" ? "nova" : parsed.activeHelper || base.activeHelper,
-      lite2d: parsed.lite2d ?? base.lite2d,
+      activeHelper: migrateCharacterId(parsed.activeHelper || base.activeHelper),
+      activeBotId: migrateBotId(parsed.activeBotId || base.activeBotId),
+      lite2d: true,
     };
   } catch {
     return defaultSettings();

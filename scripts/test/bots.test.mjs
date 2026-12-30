@@ -10,10 +10,10 @@ function visibleBots(bots) {
 test("hidden bots leave the sidebar and pinned bots stay first", () => {
   const bots = [
     { id: "saathi", pinned: true, hidden: false, main: true, createdAt: 1 },
-    { id: "nova", pinned: false, hidden: true, main: false, createdAt: 2 },
-    { id: "mailo", pinned: true, hidden: false, main: false, createdAt: 3 },
+    { id: "raja", pinned: false, hidden: true, main: false, createdAt: 2 },
+    { id: "mira", pinned: true, hidden: false, main: false, createdAt: 3 },
   ];
-  assert.deepEqual(visibleBots(bots).map((bot) => bot.id), ["saathi", "mailo"]);
+  assert.deepEqual(visibleBots(bots).map((bot) => bot.id), ["saathi", "mira"]);
 });
 
 test("actions minutes sum run durations", () => {

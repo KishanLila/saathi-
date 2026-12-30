@@ -2,7 +2,7 @@
 
 Saathi means companion in Hindi and Gujarati. It is a personal AI assistant for phone and Windows. The website runs on GitHub Pages. Background work runs on GitHub Actions. There is no always-on server, and this setup is meant to stay on free tiers.
 
-The default bot name is **Saathi**. You can rename the bot and upload an icon in Settings. Helpers keep their own names: Nova the robot, Bolt the lion, Mailo the dog, Tika the cat, and Scout the bird. Every helper can do every task. Specialties are personality only. The characters are 3D. Turn on Lite 2D mode in Settings on a low-end phone or a device without WebGL. Model sources and licences are in CREDITS.md.
+The default bot name is **Saathi**. You can rename the bot and upload an icon in Settings. Helpers keep their own names: Raja the robot tiger, Gaju the robot baby elephant, Mira the robot peacock, Pando the robot red panda, and Ullu the robot owl. Every helper can do every task. Specialties are personality only. The characters are flat 2D drawings with pixel faces.
 
 ## What you get
 
@@ -12,7 +12,7 @@ The default bot name is **Saathi**. You can rename the bot and upload an icon in
 - Skills, Library, Routines, Connectors, Parcels, About me, and Settings
 - Markets, Deriv read-only view, trains and PNR, notes, study coach, and government services
 - WhatsApp reply drafts, bills, price watches, scanner, festivals, and screen helper
-- Five roaming 3D helpers in the app, an Android overlay APK, and a Windows desktop app
+- Five roaming 2D robot-animal helpers in the app, an Android overlay APK, and a Windows desktop app
 - One Saathi account across web, Android, and Windows, synced with a passphrase
 - Mail summaries, calendar, Drive, web search, weather, parcels, and phone alerts
 - Human takeover when a background page asks for a CAPTCHA, login, OTP, or security question

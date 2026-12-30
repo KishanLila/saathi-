@@ -3,7 +3,7 @@ import { t } from "../lib/i18n";
 import { detectLanguage, languageInstruction, voiceLangFor } from "../lib/language";
 import { rememberDetected } from "../lib/i18n";
 import { getSpeechRecognition, speakText, speechSupported, transcribeFallback, recordUntilStop } from "../lib/voice";
-import { HELPERS, helperById } from "../mascots/cast";
+import { HELPERS, helperById, migrateCharacterId } from "../mascots/cast";
 import { Avatar } from "../mascots/Avatar";
 import { runChat } from "../providers";
 import { captureScreen, isNativeApp } from "../lib/native";
@@ -11,6 +11,8 @@ import { listChats, saveChat } from "../lib/db";
 import { storeChatSummary } from "../lib/memory";
 import { uid } from "../lib/ids";
 import { friendlyError } from "../lib/friendlyError";
+import { setCharacterPresence } from "../mascots/presence";
+import { doneExpression } from "../mascots/expressions";
 import { isDesktopApp, openMainWindow } from "../lib/desktop";
 import { loadSettings, saveSettings } from "../lib/settings";
 import { syncAccount } from "../lib/sync";
@@ -32,8 +34,9 @@ export function OverlayChat({
   settings: AppSettings;
   onSettings?: (next: AppSettings) => void;
 }) {
-  const hashHelper = location.hash.split("/")[2] || "";
-  const [helperId, setHelperId] = useState(hashHelper || settings.activeHelper || "nova");
+  const rawHelper = location.hash.split("/")[2] || "";
+  const hashHelper = rawHelper ? migrateCharacterId(rawHelper) : "";
+  const [helperId, setHelperId] = useState(hashHelper || settings.activeHelper || "raja");
   const helper = helperById(helperId);
   const [chat, setChat] = useState<ChatThread | null>(null);
   const [input, setInput] = useState("");
@@ -107,6 +110,7 @@ export function OverlayChat({
     if (!prompt || busy) return;
     setBusy(true);
     setDetails("");
+    setCharacterPresence({ mood: "think", helperId });
     const current = chat || (await loadChat(helperId));
     const detected = detectLanguage(prompt);
     rememberDetected(detected);
@@ -146,9 +150,14 @@ export function OverlayChat({
       await saveChat(next);
       if (live.chatHistoryRecall) storeChatSummary(next);
       if (live.githubToken && live.resultsPassphrase) void syncAccount(live, live.resultsPassphrase).catch(() => undefined);
-      if (live.autoSpeak) await speakText(answer.content, { ...live, voiceLang: live.uiLang === "auto" ? voiceLangFor(detected) : live.voiceLang }, active.id);
+      setCharacterPresence({ mood: "happy", cue: doneExpression(active.id), helperId: active.id });
+      if (live.autoSpeak) {
+        setCharacterPresence({ mood: "talk", helperId: active.id });
+        await speakText(answer.content, { ...live, voiceLang: live.uiLang === "auto" ? voiceLangFor(detected) : live.voiceLang }, active.id);
+      }
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
+      setCharacterPresence({ mood: "sad", helperId });
       setDetails(raw);
       const fail: ChatMessage = { id: uid("msg"), role: "assistant", content: friendlyError(raw), errorDetail: raw, error: true, createdAt: Date.now(), persona: helperId };
       const next = { ...pending, messages: [...pending.messages, fail], updatedAt: Date.now() };

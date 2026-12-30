@@ -390,7 +390,7 @@ export function App() {
   }
 
   function addBot() {
-    const bot = createBot("New bot", "nova");
+    const bot = createBot("New bot", "raja");
     commitBots([...bots, bot]);
     setSettings((s) => ({ ...s, activeBotId: bot.id, activeHelper: bot.characterId }));
     location.hash = "#/chat";
@@ -785,7 +785,7 @@ export function App() {
                 <button onClick={() => alert("See the README for setup, Windows install, and sync.")}>Help center</button>
                 <button onClick={() => alert("Ctrl+, Settings · Ctrl+N New Bot · Ctrl+Shift+N New group · Alt+Space Point and Chat · Ctrl+K Jump · Ctrl+Alt+B Details · Ctrl+B compact sidebar")}>Keyboard shortcuts</button>
                 <button onClick={() => alert("Send feedback from your GitHub repository issues if you keep one.")}>Send feedback</button>
-                <button onClick={() => alert("Saathi is a personal companion. Helpers: Nova the robot, Bolt the lion, Mailo the dog, Tika the cat, and Scout the bird.")}>About</button>
+                <button onClick={() => alert("Saathi is a personal companion. Helpers: Raja the robot tiger, Gaju the robot baby elephant, Mira the robot peacock, Pando the robot red panda, and Ullu the robot owl.")}>About</button>
               </div>
             )}
             <button onClick={() => { setAccountOpen(false); if (phoneLayout() || isNativeApp()) location.hash = "#/settings/account"; else { setSettingsTab("Account"); setSettingsOpen(true); } }}>Add account</button>

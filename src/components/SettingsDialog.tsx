@@ -286,8 +286,6 @@ export function SettingsDialog({
                 <label className="check"><input type="checkbox" checked={settings.characterStay} onChange={(e) => patch({ characterStay: e.target.checked })} /> Stay still</label>
                 <label className="check"><input type="checkbox" checked={settings.characterRoam} onChange={(e) => patch({ characterRoam: e.target.checked })} /> Roam near the spot where I drop it</label>
                 <label className="check"><input type="checkbox" checked={settings.roamOthers} onChange={(e) => patch({ roamOthers: e.target.checked, helperCount: e.target.checked ? 5 : 1 })} /> Also show the other characters</label>
-                <label className="check"><input type="checkbox" checked={settings.lite2d} onChange={(e) => patch({ lite2d: e.target.checked })} /> Lite 2D mode</label>
-                <p className="hint">Lite 2D mode draws flat characters for low-end phones and devices without WebGL.</p>
                 <label className="check"><input type="checkbox" checked={settings.autoSpeak} onChange={(e) => patch({ autoSpeak: e.target.checked })} /> Speak every reply aloud</label>
                 <label>Voice speed {settings.voiceRate.toFixed(1)}<input type="range" min="0.6" max="1.6" step="0.1" value={settings.voiceRate} onChange={(e) => patch({ voiceRate: Number(e.target.value) })} /></label>
                 <label>Custom model id<input value={settings.customModel} onChange={(e) => patch({ customModel: e.target.value })} /></label>

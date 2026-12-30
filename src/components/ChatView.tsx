@@ -7,6 +7,8 @@ import { getSpeechRecognition, recordUntilStop, speakText, speechSupported, stop
 import { detectLanguage, languageInstruction, voiceLangFor } from "../lib/language";
 import { greetingKey, rememberDetected, t } from "../lib/i18n";
 import { helperById, moodFromChat, parseMentions } from "../mascots/cast";
+import { doneExpression, isKnowledgeQuestion } from "../mascots/expressions";
+import { setCharacterPresence } from "../mascots/presence";
 import { Avatar, BotFace } from "../mascots/Avatar";
 import { runChat } from "../providers";
 import { friendlyError } from "../lib/friendlyError";
@@ -97,6 +99,15 @@ export function ChatView({
   const active = chats.find((c) => c.id === activeId);
   const helper = helperById(settings.activeHelper);
   const mood = listening ? "listening" : busy ? "thinking" : speakingId ? "working" : "";
+  useEffect(() => {
+    const knowledge = helper.id === "ullu" && isKnowledgeQuestion(input);
+    setCharacterPresence({
+      mood: listening ? "listen" : busy ? "think" : speakingId ? "talk" : "idle",
+      helperId: helper.id,
+      knowledge,
+      cue: knowledge && (busy || Boolean(speakingId)) ? "glasses" : undefined,
+    });
+  }, [listening, busy, speakingId, helper.id, input]);
   const mentionQuery = input.match(/@([^\s@]*)$/)?.[1]?.toLowerCase() ?? null;
   const mentionItems = mentionQuery === null ? [] : [
     ...bots.map((item) => ({ id: item.id, label: item.name, kind: item.kind === "group" ? "Group" : "Bot" })),
@@ -319,14 +330,17 @@ export function ChatView({
           };
           await refresh(chat);
         }
+        setCharacterPresence({ mood: "happy", cue: doneExpression(helper.id), helperId: helper.id });
         if ((settings.autoSpeak || bot?.speakByDefault) && !forced) {
           setSpeakingId(assistant.id);
+          setCharacterPresence({ mood: "talk", helperId: helper.id });
           await speakText(assistant.content, { ...chatSettings, voiceLang: bot?.voiceLang || (settings.uiLang === "auto" ? voiceLangFor(detected) : settings.voiceLang) }, lead.id);
           setSpeakingId("");
         }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      setCharacterPresence({ mood: "sad", helperId: leaders[0].id });
       const fail: ChatMessage = { id: uid("msg"), role: "assistant", content: friendlyError(message), errorDetail: message, createdAt: Date.now(), error: true, persona: leaders[0].id };
       chat = { ...chat, messages: [...chat.messages.filter((m) => m.content || m.role === "user"), fail], updatedAt: Date.now() };
       await refresh(chat);

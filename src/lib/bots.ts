@@ -1,4 +1,4 @@
-import { HELPERS, type HelperId } from "../mascots/cast";
+import { HELPERS, migrateCharacterId, migrateCharacterName, OLD_CHARACTER_IDS, type HelperId } from "../mascots/cast";
 import type { ProviderId } from "../types";
 import { uid } from "./ids";
 
@@ -34,7 +34,7 @@ export function defaultBots(mainName = "Saathi"): SaathiBot[] {
     id: "saathi",
     name: mainName,
     description: "Personal companion",
-    characterId: "nova",
+    characterId: "raja",
     avatar: "",
     color: "#e8b86d",
     pinned: true,
@@ -87,7 +87,7 @@ export function loadBots(mainName = "Saathi"): SaathiBot[] {
       localStorage.setItem(KEY, JSON.stringify(fresh));
       return fresh;
     }
-    const parsed = (JSON.parse(raw) as SaathiBot[]).filter((bot) => bot.id !== "pixel");
+    const parsed = migrateBots((JSON.parse(raw) as SaathiBot[]).filter((bot) => bot.id !== "pixel"));
     if (!parsed.length) return defaultBots(mainName).map(normalizeBot);
     const have = new Set(parsed.map((bot) => bot.id));
     const missing = defaultBots(mainName).filter((bot) => !have.has(bot.id));
@@ -105,8 +105,33 @@ export function saveBots(bots: SaathiBot[]): void {
   window.dispatchEvent(new Event("saathi-bots"));
 }
 
+export function migrateBotId(id: string | undefined): string {
+  if (!id) return "saathi";
+  return OLD_CHARACTER_IDS[id] || id;
+}
+
+export function migrateBots(bots: SaathiBot[]): SaathiBot[] {
+  const next: SaathiBot[] = [];
+  const seen = new Set<string>();
+  for (const bot of bots) {
+    const id = migrateBotId(bot.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const renamed = bot.name === "Nova" || bot.name === "Bolt" || bot.name === "Mailo" || bot.name === "Tika" || bot.name === "Scout";
+    next.push({
+      ...bot,
+      id,
+      name: renamed ? migrateCharacterName(bot.name) : bot.name,
+      characterId: migrateCharacterId(bot.characterId),
+      memberIds: (bot.memberIds || []).map((member) => migrateBotId(member)),
+    });
+  }
+  return next;
+}
+
 export function botById(bots: SaathiBot[], id: string | undefined): SaathiBot {
-  return bots.find((bot) => bot.id === id) || bots.find((bot) => bot.main) || bots[0];
+  const mapped = migrateBotId(id);
+  return bots.find((bot) => bot.id === mapped) || bots.find((bot) => bot.id === id) || bots.find((bot) => bot.main) || bots[0];
 }
 
 export function visibleBots(bots: SaathiBot[]): SaathiBot[] {
@@ -119,7 +144,7 @@ export function hiddenBots(bots: SaathiBot[]): SaathiBot[] {
   return bots.filter((bot) => bot.hidden);
 }
 
-export function createBot(name: string, characterId: HelperId = "nova"): SaathiBot {
+export function createBot(name: string, characterId: HelperId = "raja"): SaathiBot {
   const helper = HELPERS.find((item) => item.id === characterId) || HELPERS[0];
   return {
     id: uid("bot"),
@@ -149,7 +174,7 @@ export function createBot(name: string, characterId: HelperId = "nova"): SaathiB
 export function createGroup(name: string, memberIds: string[]): SaathiBot {
   const members = memberIds.slice(0, 6);
   return {
-    ...createBot(name.trim() || "Group chat", "nova"),
+    ...createBot(name.trim() || "Group chat", "raja"),
     description: `${members.length} bots`,
     kind: "group",
     memberIds: members,
@@ -168,7 +193,7 @@ export function normalizeBot(bot: SaathiBot): SaathiBot {
     skillSlugs: bot.skillSlugs || [],
     kind: bot.kind === "group" ? "group" : "bot",
     memberIds: bot.memberIds || [],
-    characterId: HELPERS.some((helper) => helper.id === bot.characterId) ? bot.characterId : "nova",
+    characterId: migrateCharacterId(bot.characterId),
   };
 }
 

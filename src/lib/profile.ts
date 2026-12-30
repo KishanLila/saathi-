@@ -155,5 +155,5 @@ export async function loadProfileFromRepo(settings: AppSettings): Promise<Profil
 
 export function botIdentity(settings: AppSettings): string {
   const name = settings.botName.trim() || "Saathi";
-  return `You are ${name}, the user's personal companion assistant. Helpers such as Nova, Bolt, Mailo, Tika, and Scout keep their own names. If the user says remember or forget, that is already handled. If a lasting personal fact appears without that command, call propose_memory and ask the user to approve it. Use search_past_chats when an earlier conversation may matter. Never store secrets the user marked private.`;
+  return `You are ${name}, the user's personal companion assistant. Helpers such as Raja, Gaju, Mira, Pando, and Ullu keep their own names. If the user says remember or forget, that is already handled. If a lasting personal fact appears without that command, call propose_memory and ask the user to approve it. Use search_past_chats when an earlier conversation may matter. Never store secrets the user marked private.`;
 }

@@ -3,8 +3,9 @@ import { onHelperEvent } from "../lib/events";
 import { loadSettings, saveSettings } from "../lib/settings";
 import { Avatar } from "./Avatar";
 import { HELPERS, announceLine, helperById, type CharacterMood, type Helper, type HelperAction } from "./cast";
-import { liteCharacters, watchPerformancePause } from "./perf";
-import { applyPose, createActor, createStage, playMood, resizeStage, screenToWorld, startFrameLoop, updateActor, type ActorPose } from "./runtime";
+import { doneExpression, expressionFor, greetExpression, isNightInIndia } from "./expressions";
+import { watchPerformancePause } from "./perf";
+import { onCharacterPresence } from "./presence";
 
 interface Roamer {
   id: string;
@@ -56,7 +57,6 @@ export function MascotLayer({
   enabled,
   count,
   activeId,
-  lite,
   onPick,
   onAction,
 }: {
@@ -75,20 +75,20 @@ export function MascotLayer({
     const rest = HELPERS.filter((helper) => helper.id !== active.id).slice(0, Math.max(0, count - 1));
     return [active, ...rest];
   }, [activeId, count, settings.roamOthers]);
-  const [glFailed, setGlFailed] = useState(false);
-  const useLite = glFailed || (lite ?? liteCharacters(settings.lite2d));
   const [menu, setMenu] = useState<Helper | null>(null);
   const [bubble, setBubble] = useState<{ id: string; text: string } | null>(null);
   const [paused, setPaused] = useState(false);
   const [hidden, setHidden] = useState(() => hiddenNow());
   const [dragging, setDragging] = useState(false);
   const [overClose, setOverClose] = useState(false);
+  const [hopId, setHopId] = useState("");
+  const [cue, setCue] = useState("");
   const [, tick] = useState(0);
   const roamers = useRef<Roamer[]>([]);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ id: string; dx: number; dy: number; moved: boolean; held: boolean; timer: number } | null>(null);
   const reactUntil = useRef(0);
   const reactMood = useRef<CharacterMood>("happy");
+  const lastActive = useRef(Date.now());
   const androidStage = document.documentElement.classList.contains("android-characters");
 
   useEffect(() => watchPerformancePause(setPaused), []);
@@ -121,7 +121,7 @@ export function MascotLayer({
           return next;
         }
         if (stay) {
-          next.mood = "idle";
+          next.mood = Date.now() - lastActive.current > 45000 || isNightInIndia() ? "sleep" : "idle";
           next.x = next.homeX;
           next.y = next.homeY;
           return next;
@@ -156,10 +156,14 @@ export function MascotLayer({
   useEffect(() => {
     const react = (title: string, ok = true) => {
       const helper = helperById(activeId);
-      reactMood.current = ok ? "happy" : "think";
+      reactMood.current = ok ? "happy" : "sad";
       reactUntil.current = Date.now() + 2400;
+      setCue(ok ? doneExpression(helper.id) : "sad");
       setBubble({ id: helper.id, text: announceLine(helper, title, ok) });
-      window.setTimeout(() => setBubble(null), 4200);
+      window.setTimeout(() => {
+        setBubble(null);
+        setCue("");
+      }, 4200);
     };
     const stop = onHelperEvent((event) => react(event.title, event.ok !== false));
     const onOverlay = (event: Event) => {
@@ -167,10 +171,19 @@ export function MascotLayer({
       if (detail) react(String(detail), true);
     };
     const onHide = () => setHidden(hiddenNow());
+    const stopPresence = onCharacterPresence((state) => {
+      lastActive.current = Date.now();
+      if (state.cue) setCue(state.cue);
+      else if (state.mood && state.mood !== "idle") {
+        reactMood.current = state.mood as CharacterMood;
+        reactUntil.current = Date.now() + 1600;
+      }
+    });
     window.addEventListener("saathi-overlay-event", onOverlay);
     window.addEventListener("saathi-character-hide", onHide);
     return () => {
       stop();
+      stopPresence();
       window.removeEventListener("saathi-overlay-event", onOverlay);
       window.removeEventListener("saathi-character-hide", onHide);
     };
@@ -179,57 +192,6 @@ export function MascotLayer({
   useEffect(() => {
     overlayBridge()?.setMenuOpen(Boolean(menu) || dragging);
   }, [menu, dragging]);
-
-  useEffect(() => {
-    if (!enabled || useLite || hidden) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    let stop = () => {};
-    let cancelled = false;
-    let renderer: { dispose: () => void } | null = null;
-    const onLost = (event: Event) => {
-      event.preventDefault();
-      if (!cancelled) setGlFailed(true);
-    };
-    canvas.addEventListener("webglcontextlost", onLost);
-    void (async () => {
-      try {
-        const stage = await createStage(canvas, true);
-        renderer = stage.renderer;
-        const actors = await Promise.all(helpers.map((helper) => createActor(helper.id)));
-        if (cancelled) {
-          stage.renderer.dispose();
-          return;
-        }
-        actors.forEach((actor) => stage.scene.add(actor.root));
-        stop = startFrameLoop((dt, time) => {
-          if (paused || document.hidden) return;
-          const width = canvas.clientWidth || window.innerWidth;
-          const height = canvas.clientHeight || window.innerHeight;
-          resizeStage(stage, width, height);
-          actors.forEach((actor) => {
-            const roamer = roamers.current.find((item) => item.id === actor.helper.id);
-            if (!roamer) return;
-            playMood(actor, roamer.mood);
-            const world = screenToWorld(width, height, roamer.x + size / 2, roamer.y + size);
-            const pose: ActorPose = { id: actor.helper.id, x: world.x, y: world.y, dir: roamer.dir, mood: roamer.mood };
-            actor.root.scale.setScalar(Math.max(28, size * 0.7));
-            applyPose(actor, pose, time);
-            updateActor(actor, dt);
-          });
-          stage.renderer.render(stage.scene, stage.camera);
-        });
-      } catch {
-        if (!cancelled) setGlFailed(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      stop();
-      renderer?.dispose();
-      canvas.removeEventListener("webglcontextlost", onLost);
-    };
-  }, [enabled, useLite, helpers, paused, hidden, size]);
 
   function persistPlace(x: number, y: number) {
     const current = loadSettings();
@@ -247,22 +209,26 @@ export function MascotLayer({
   if (!enabled || hidden) return null;
 
   return (
-    <div className={`mascot-layer roam ${paused ? "paused" : ""} ${useLite ? "lite" : "solid"}`}>
-      {!useLite && <canvas ref={canvasRef} className="mascot-canvas" />}
+    <div className={`mascot-layer roam lite ${paused ? "paused" : ""}`}>
       {helpers.map((helper, index) => {
         const roamer = roamers.current.find((item) => item.id === helper.id);
         const x = roamer?.x ?? 12;
         const y = roamer?.y ?? 12;
+        const mood = roamer?.mood || "idle";
+        const expression = helper.id === helperById(activeId).id && cue
+          ? cue
+          : expressionFor(helper.id, mood);
         return (
           <button
             key={helper.id}
-            className={`mascot ${helper.id === activeId ? "active" : ""}`}
+            className={`mascot ${helper.id === activeId ? "active" : ""} ${dragging ? "dragging" : ""}`}
             style={{ left: androidStage ? 0 : x, top: androidStage ? 0 : y, width: size, height: size }}
             onContextMenu={(event) => {
               event.preventDefault();
               setMenu(helper);
             }}
             onPointerDown={(event) => {
+              lastActive.current = Date.now();
               const current = roamers.current.find((item) => item.id === helper.id);
               if (!current) return;
               (event.currentTarget as HTMLButtonElement).setPointerCapture(event.pointerId);
@@ -304,6 +270,12 @@ export function MascotLayer({
               if (!state || !roamerNow) return;
               if (state.held) return;
               if (!state.moved) {
+                setHopId(helper.id);
+                setCue(greetExpression(helper.id));
+                window.setTimeout(() => {
+                  setHopId("");
+                  setCue("");
+                }, 900);
                 onPick(helper.id);
                 if (androidStage && overlayBridge()?.openChat) overlayBridge()?.openChat?.();
                 else onAction(helper, { id: "chat", label: "Quick chat", navigate: "#/chat" });
@@ -326,7 +298,16 @@ export function MascotLayer({
             }}
             aria-label={`${helper.name}, ${helper.personality}`}
           >
-            {useLite && <Avatar helper={helper} size={Math.max(28, size - 8)} walking={roamer?.mood === "walk"} mood={roamer?.mood} lite />}
+            <Avatar
+              helper={helper}
+              size={Math.max(28, size - 4)}
+              walking={mood === "walk"}
+              mood={mood}
+              expression={expression}
+              facing={roamer?.dir || 1}
+              dragging={dragging}
+              hop={hopId === helper.id}
+            />
             {bubble?.id === helper.id && <span className="speech">{bubble.text}</span>}
           </button>
         );
@@ -335,7 +316,7 @@ export function MascotLayer({
       {menu && (
         <div className="mascot-menu" role="dialog" aria-label={`${menu.name} actions`}>
           <div className="mascot-menu-head">
-            <Avatar helper={menu} size={36} mood="wave" lite={useLite} />
+            <Avatar helper={menu} size={36} mood="wave" expression={greetExpression(menu.id)} />
             <div>
               <strong>{menu.name}</strong>
               <p>{menu.personality}</p>
@@ -349,7 +330,7 @@ export function MascotLayer({
                 onPick(helper.id);
                 setMenu(helper);
               }}>
-                <Avatar helper={helper} size={28} lite={useLite} />
+                <Avatar helper={helper} size={28} />
               </button>
             ))}
           </div>

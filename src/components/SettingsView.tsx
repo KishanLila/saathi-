@@ -227,8 +227,6 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
         <h2>Helpers</h2>
         <label className="check"><input type="checkbox" checked={settings.helpersEnabled} onChange={(e) => patch({ helpersEnabled: e.target.checked })} /> Show roaming helpers</label>
         <label>How many roam<input type="number" min={1} max={5} value={settings.helperCount} onChange={(e) => patch({ helperCount: Number(e.target.value) })} /></label>
-        <label className="check"><input type="checkbox" checked={settings.lite2d} onChange={(e) => patch({ lite2d: e.target.checked })} /> Lite 2D mode</label>
-        <p className="hint">Lite 2D mode draws flat characters for low-end phones and devices without WebGL.</p>
         <label className="check"><input type="checkbox" checked={settings.overlayEnabled} onChange={(e) => patch({ overlayEnabled: e.target.checked })} /> {t(settings.uiLang, "overlayHelpers")}</label>
         <p className="hint">{t(settings.uiLang, "overlayHint")}</p>
         <a href="#/overlay-setup">{t(settings.uiLang, "overlaySetup")}</a>
