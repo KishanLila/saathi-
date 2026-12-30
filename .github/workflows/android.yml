@@ -3,7 +3,13 @@ name: Android APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "sync/**"
   workflow_dispatch:
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
 
 permissions:
   contents: write

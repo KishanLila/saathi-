@@ -459,7 +459,11 @@ export function ChatView({
     <div className="chat-layout">
       <section className="chat-main">
         <header className="chat-float">
-          {phone && <button className="round-btn" onClick={() => onOpenHistory?.()} aria-label="Chat history">☰</button>}
+          {phone && (
+            <button className="round-btn" onClick={() => onOpenHistory?.()} aria-label="Chat history">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+            </button>
+          )}
           <button className="bot-pill" onClick={() => onOpenDetails?.()}>
             <BotFace
               name={bot?.name || helper.name}

@@ -119,10 +119,6 @@ export function SignInView({
       ) : (
         <button className="primary" onClick={() => void signIn()}>Sign in and sync</button>
       )}
-      <h2>Link with a QR payload</h2>
-      <label>Paste the encrypted setup<textarea rows={3} value={link} onChange={(e) => setLink(e.target.value)} disabled={busy} /></label>
-      <button onClick={() => void applyLink()} disabled={busy}>Unlock linked setup</button>
-      <button onClick={continueOffline} disabled={busy}>Use this device without sync</button>
       {failed && (
         <div className="signin-recover">
           <p className="error-text">{status}</p>
@@ -130,6 +126,10 @@ export function SignInView({
           <button onClick={continueOffline}>Continue offline</button>
         </div>
       )}
+      <h2>Link with a QR payload</h2>
+      <label>Paste the encrypted setup<textarea rows={3} value={link} onChange={(e) => setLink(e.target.value)} disabled={busy} /></label>
+      <button onClick={() => void applyLink()} disabled={busy}>Unlock linked setup</button>
+      <button onClick={continueOffline} disabled={busy}>Use this device without sync</button>
       {!failed && status && <p className="hint">{status}</p>}
     </div>
   );

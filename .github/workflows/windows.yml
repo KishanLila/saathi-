@@ -3,7 +3,13 @@ name: Windows desktop
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "sync/**"
   workflow_dispatch:
+
+concurrency:
+  group: windows-desktop
+  cancel-in-progress: true
 
 permissions:
   contents: write
