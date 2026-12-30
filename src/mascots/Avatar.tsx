@@ -44,9 +44,16 @@ function Portrait({ helper, size, mood }: { helper: Helper; size: number; mood: 
     });
     observer.observe(canvas);
     let cancelled = false;
+    let renderer: { dispose: () => void } | null = null;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      if (!cancelled) setFailed(true);
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
     void (async () => {
       try {
         const stage = await createStage(canvas, true, true);
+        renderer = stage.renderer;
         const actor = await createActor(helper.id);
         if (cancelled) {
           stage.renderer.dispose();
@@ -75,6 +82,8 @@ function Portrait({ helper, size, mood }: { helper: Helper; size: number; mood: 
     return () => {
       cancelled = true;
       stop();
+      renderer?.dispose();
+      canvas.removeEventListener("webglcontextlost", onLost);
       unwatch();
       observer.disconnect();
     };
@@ -100,7 +109,7 @@ export function BotFace({
   lite?: boolean;
 }) {
   if (avatar) return <img className={`bot-avatar ${mood || ""}`} src={avatar} alt={name} width={size} height={size} />;
-  return <Avatar helper={helperById(characterId)} size={size} mood={mood} lite={lite} />;
+  return <Avatar helper={helperById(characterId)} size={size} mood={mood} lite={lite ?? true} />;
 }
 
 function LiteAvatar({ helper, size, walking, mood }: { helper: Helper; size: number; walking: boolean; mood: CharacterMood }) {

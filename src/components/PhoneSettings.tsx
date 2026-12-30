@@ -34,15 +34,14 @@ export function PhoneSettings({
   onToggle: (key: "notificationsOn" | "haptics" | "dataSharing" | "appLock" | "lite2d") => void;
 }) {
   const [sheet, setSheet] = useState<"sharing" | "passkeys" | "">("");
-  const review = settings.permissions.reviewMode === "everything" ? "Run Everything" : "Auto-review on";
   return (
     <div className="phone-sheet">
       <button className="round-btn sheet-close" onClick={onClose} aria-label="Close">×</button>
       <button className="settings-card promo-card" onClick={() => onOpen("keys")}>
-        <span className="promo-icon">🚀</span>
+        <span className="promo-icon">✦</span>
         <span>
           <strong>Set up AI keys</strong>
-          <em>Add a free Gemini or Groq key so Saathi can reply</em>
+          <em>Keep Saathi working with a free Gemini or Groq key</em>
         </span>
         <span className="chevron">›</span>
       </button>
@@ -117,7 +116,7 @@ export function PhoneSettings({
         <button className="settings-row" onClick={() => onOpen("permissions")}>
           <span>
             <strong>Permissions</strong>
-            <em>{review} · 0 rules</em>
+            <em>Overlay, microphone, camera, and alarms</em>
           </span>
           <span className="chevron">›</span>
         </button>

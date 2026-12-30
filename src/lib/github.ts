@@ -1,5 +1,6 @@
 import type { AppSettings, JobsFile, MailConfig, ResultsFile, RoutinesFile } from "../types";
 import { decryptJson, isEncrypted } from "./crypto";
+import { readGithubError } from "./githubErrors";
 
 const API = "https://api.github.com";
 
@@ -65,7 +66,7 @@ async function getFileRaw(settings: AppSettings, path: string): Promise<{ sha: s
   const url = `${API}/repos/${repoPath(settings)}/contents/${path}?ref=${encodeURIComponent(settings.githubBranch || "main")}`;
   const res = await fetch(url, { headers: headers(settings) });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GitHub read failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(await readGithubError(res, "read"));
   const json = (await res.json()) as { sha: string; content: string };
   return { sha: json.sha, base64: (json.content || "").replace(/\n/g, "") };
 }
@@ -90,10 +91,10 @@ export async function putFile(settings: AppSettings, path: string, text: string,
       headers: headers(settings, { "Content-Type": "application/json" }),
       body: JSON.stringify({ ...body, sha: fresh?.sha }),
     });
-    if (!retry.ok) throw new Error(`GitHub write failed (${retry.status}): ${await retry.text()}`);
+    if (!retry.ok) throw new Error(await readGithubError(retry, "write"));
     return;
   }
-  if (!res.ok) throw new Error(`GitHub write failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(await readGithubError(res, "write"));
 }
 
 export async function readJsonFile<T>(settings: AppSettings, path: string, fallback: T): Promise<T> {
@@ -165,12 +166,12 @@ export async function dispatchWorkflow(settings: AppSettings, workflow: string, 
     headers: headers(settings, { "Content-Type": "application/json" }),
     body: JSON.stringify({ ref: settings.githubBranch || "main", inputs }),
   });
-  if (!res.ok) throw new Error(`Could not start workflow (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(await readGithubError(res, "workflow"));
 }
 
 export async function listRecentRuns(settings: AppSettings): Promise<{ id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at?: string; run_started_at?: string }[]> {
   const res = await fetch(`${API}/repos/${repoPath(settings)}/actions/runs?per_page=20`, { headers: headers(settings) });
-  if (!res.ok) throw new Error(`Could not read Actions runs (${res.status})`);
+  if (!res.ok) throw new Error(await readGithubError(res, "read"));
   const json = (await res.json()) as { workflow_runs: { id: number; name: string; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at?: string; run_started_at?: string }[] };
   return json.workflow_runs || [];
 }
@@ -223,7 +224,7 @@ export async function listDir(settings: AppSettings, dir: string): Promise<{ nam
     headers: headers(settings),
   });
   if (res.status === 404) return [];
-  if (!res.ok) throw new Error(`GitHub list failed (${res.status})`);
+  if (!res.ok) throw new Error(await readGithubError(res, "list"));
   return (await res.json()) as { name: string; path: string; type: string; sha: string }[];
 }
 
@@ -235,7 +236,7 @@ export async function deleteRepoFile(settings: AppSettings, path: string, messag
     headers: headers(settings, { "Content-Type": "application/json" }),
     body: JSON.stringify({ message, sha: current.sha, branch: settings.githubBranch || "main" }),
   });
-  if (!res.ok) throw new Error(`GitHub delete failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(await readGithubError(res, "delete"));
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -259,7 +260,7 @@ export async function putBinary(settings: AppSettings, path: string, bytes: Uint
       sha: current?.sha,
     }),
   });
-  if (!res.ok) throw new Error(`GitHub write failed (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(await readGithubError(res, "write"));
 }
 
 export interface RoutineStateFile {
@@ -274,7 +275,7 @@ export async function loadState(settings: AppSettings): Promise<RoutineStateFile
 
 export async function testGithub(settings: AppSettings): Promise<string> {
   const res = await fetch(`${API}/repos/${repoPath(settings)}`, { headers: headers(settings) });
-  if (!res.ok) throw new Error(`GitHub check failed (${res.status}). Check the token and repo name.`);
+  if (!res.ok) throw new Error(await readGithubError(res, "check"));
   const json = (await res.json()) as { full_name: string; private: boolean };
   return `${json.full_name} (${json.private ? "private" : "public"})`;
 }

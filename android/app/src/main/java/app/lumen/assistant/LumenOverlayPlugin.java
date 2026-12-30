@@ -7,8 +7,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.os.PowerManager;
+import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,7 +30,8 @@ import com.getcapacitor.annotation.PermissionCallback;
     name = "LumenOverlay",
     permissions = {
         @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }),
-        @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO })
+        @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
+        @Permission(alias = "camera", strings = { Manifest.permission.CAMERA })
     }
 )
 public class LumenOverlayPlugin extends Plugin {
@@ -95,6 +97,52 @@ public class LumenOverlayPlugin extends Plugin {
 
     @PermissionCallback
     private void afterMic(PluginCall call) {
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
+    public void requestCamera(PluginCall call) {
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissionForAlias("camera", call, "afterCamera");
+            return;
+        }
+        call.resolve(statusObject());
+    }
+
+    @PermissionCallback
+    private void afterCamera(PluginCall call) {
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
+    public void requestExactAlarms(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager alarms = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            if (alarms != null && !alarms.canScheduleExactAlarms()) {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getContext().getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+        }
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
+    public void requestBatteryExemption(PluginCall call) {
+        PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        if (power != null && Build.VERSION.SDK_INT >= 23 && !power.isIgnoringBatteryOptimizations(getContext().getPackageName())) {
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        }
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
         call.resolve(statusObject());
     }
 
@@ -208,6 +256,19 @@ public class LumenOverlayPlugin extends Plugin {
         boolean notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         out.put("notificationsGranted", notifications);
         out.put("micGranted", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
+        out.put("cameraGranted", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
+        boolean exact = true;
+        if (Build.VERSION.SDK_INT >= 31) {
+            AlarmManager alarms = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            exact = alarms == null || alarms.canScheduleExactAlarms();
+        }
+        out.put("exactAlarmsGranted", exact);
+        boolean battery = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            battery = power != null && power.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        out.put("batteryExempt", battery);
         return out;
     }
 }

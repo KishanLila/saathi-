@@ -34,9 +34,10 @@ export function PhoneHome({
   return (
     <div className="phone-home">
       <header className="phone-home-head">
-        <strong>Chats</strong>
-        <button className="icon-btn plus-btn" onClick={() => setPlus((v) => !v)} aria-label="New Bot">+</button>
+        <strong>Saathi</strong>
+        <button className="round-btn plus-btn" onClick={() => setPlus((v) => !v)} aria-label="New Bot">+</button>
       </header>
+      <p className="settings-kicker">Chats</p>
       {plus && (
         <div className="settings-card">
           <button className="settings-row" onClick={() => { setPlus(false); onNew(); }}>New Bot</button>
@@ -56,7 +57,7 @@ export function PhoneHome({
               setMenu(bot);
             }}
           >
-            <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={40} />
+            <BotFace name={bot.name} avatar={bot.avatar} characterId={bot.characterId} size={44} />
             <span>
               <strong>{bot.pinned ? "📌 " : ""}{bot.name}{bot.unread ? " •" : ""}</strong>
               <em>{bot.description}</em>
