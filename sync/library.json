@@ -1,1 +1,1 @@
-{"updatedAt":1,"deviceId":"dev_a97461bc-c726-4f82-aa13-e2acc559ba4a","encrypted":{"v":1,"encrypted":true,"alg":"AES-256-GCM","kdf":"PBKDF2-SHA256","iter":210000,"salt":"NALmIHKuJyattoYFKfcO4g==","iv":"Jjl2gjD7/HAf0lKr","data":"cd+jSZw41D9ia0F4FNtM+LfF"}}
+{"updatedAt":1,"deviceId":"dev_800d8337-8c8d-4af7-8216-c971531bb0ef","encrypted":{"v":1,"encrypted":true,"alg":"AES-256-GCM","kdf":"PBKDF2-SHA256","iter":210000,"salt":"I94sYKtQmrvSCr2U2D3EAg==","iv":"anPdPQbXyLGPYNkX","data":"oHiMbOt9/MJaIF0sVuNhYy93"}}
