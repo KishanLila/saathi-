@@ -185,8 +185,8 @@ export function SettingsDialog({
                 <label>Name<input value={settings.displayName} onChange={(e) => patch({ displayName: e.target.value })} /></label>
                 <AboutMeView settings={settings} />
                 <h3>Connected accounts</h3>
-                <label>GitHub username<input value={settings.githubOwner} onChange={(e) => patch({ githubOwner: e.target.value })} /></label>
-                <label>Repository<input value={settings.githubRepo} onChange={(e) => patch({ githubRepo: e.target.value })} /></label>
+                <label>GitHub username<input value={settings.githubOwner} onChange={(e) => patch({ githubOwner: e.target.value })} placeholder="KishanLila" /></label>
+                <label>Repository<input value={settings.githubRepo} onChange={(e) => patch({ githubRepo: e.target.value })} placeholder="saathi-" /></label>
                 <label>Branch<input value={settings.githubBranch} onChange={(e) => patch({ githubBranch: e.target.value })} /></label>
                 <label>Fine-grained token<input type="password" value={settings.githubToken} onChange={(e) => patch({ githubToken: e.target.value })} /></label>
                 <label>Results passphrase<input type="password" value={settings.resultsPassphrase} onChange={(e) => patch({ resultsPassphrase: e.target.value })} /></label>

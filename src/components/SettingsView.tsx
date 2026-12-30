@@ -236,8 +236,8 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
 
       <section className="card">
         <h2>GitHub</h2>
-        <label>Username<input value={settings.githubOwner} onChange={(e) => patch({ githubOwner: e.target.value })} /></label>
-        <label>Repository<input value={settings.githubRepo} onChange={(e) => patch({ githubRepo: e.target.value })} /></label>
+        <label>Username<input value={settings.githubOwner} onChange={(e) => patch({ githubOwner: e.target.value })} placeholder="KishanLila" /></label>
+        <label>Repository<input value={settings.githubRepo} onChange={(e) => patch({ githubRepo: e.target.value })} placeholder="saathi-" /></label>
         <label>Branch<input value={settings.githubBranch} onChange={(e) => patch({ githubBranch: e.target.value })} /></label>
         <label>Fine-grained token<input type="password" value={settings.githubToken} onChange={(e) => patch({ githubToken: e.target.value })} /></label>
         <label>Results passphrase (optional)<input type="password" value={settings.resultsPassphrase} onChange={(e) => patch({ resultsPassphrase: e.target.value })} /></label>

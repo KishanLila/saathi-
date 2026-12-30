@@ -54,8 +54,8 @@ export function SignInView({
       <Logo name="Saathi" size={56} />
       <h1>Saathi account</h1>
       <p className="muted">One account is your GitHub repository plus a sync passphrase. Bots, chats, settings, and the vault sync as encrypted files.</p>
-      <label>GitHub username<input value={owner} onChange={(e) => setOwner(e.target.value)} /></label>
-      <label>Repository<input value={repo} onChange={(e) => setRepo(e.target.value)} /></label>
+      <label>GitHub username<input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="KishanLila" /></label>
+      <label>Repository<input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="saathi-" /></label>
       <label>Fine-grained token<input type="password" value={token} onChange={(e) => setToken(e.target.value)} /></label>
       <label>Sync passphrase<input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} /></label>
       <button className="primary" onClick={() => void signIn()}>Sign in and sync</button>

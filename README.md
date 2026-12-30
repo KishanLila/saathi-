@@ -23,6 +23,8 @@ Saathi never solves or bypasses a CAPTCHA, login, OTP, 2FA, or security question
 
 ## 1. Put the project on GitHub
 
+This project lives at [KishanLila/saathi-](https://github.com/KishanLila/saathi-). The repository name ends with a hyphen.
+
 1. Create a GitHub repository. A **public** repository is the free path for GitHub Pages and GitHub Actions.
 2. Upload this project, or push it with git.
 3. Do not commit API keys, Gmail passwords, or your About me details.
@@ -33,9 +35,9 @@ Saathi never solves or bypasses a CAPTCHA, login, OTP, 2FA, or security question
 2. Go to **Settings → Pages**.
 3. Set the source to **GitHub Actions**.
 4. Open **Actions** and run **Deploy GitHub Pages**, or push to `main`.
-5. Open the Pages URL. On Windows, use Chrome or Edge and choose **Install app**.
+5. Open the Pages URL [https://kishanlila.github.io/saathi-/](https://kishanlila.github.io/saathi-/). On Windows, use Chrome or Edge and choose **Install app**.
 
-The site uses hash links such as `#/chat`, so it works on GitHub Pages.
+The site uses hash links such as `#/chat`, so it works on GitHub Pages. The Vite base path, PWA start URL, and scope follow the `saathi-` repository name.
 
 ## 3. Create a GitHub token
 
@@ -45,8 +47,8 @@ Background routines, mail checks, parcels, skills sync, and the library need a t
 2. Limit it to this one repository.
 3. Give it **Contents: Read and write** and **Actions: Read and write**.
 4. In Saathi, open **Settings** and paste:
-   - GitHub username
-   - Repository name
+   - GitHub username (`KishanLila`)
+   - Repository name (`saathi-`)
    - Branch (`main`)
    - Token
 
