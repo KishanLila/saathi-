@@ -244,6 +244,33 @@ public class LumenOverlayPlugin extends Plugin {
         edit.apply();
     }
 
+    @PluginMethod
+    public void saveSession(PluginCall call) {
+        try {
+            SecureSession.save(getContext(), call.getString("value", ""));
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not save the session.");
+        }
+    }
+
+    @PluginMethod
+    public void loadSession(PluginCall call) {
+        try {
+            JSObject out = new JSObject();
+            out.put("value", SecureSession.load(getContext()));
+            call.resolve(out);
+        } catch (Exception error) {
+            call.reject("Could not read the session.");
+        }
+    }
+
+    @PluginMethod
+    public void clearSession(PluginCall call) {
+        SecureSession.clear(getContext());
+        call.resolve();
+    }
+
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences(OverlayService.PREFS, 0);
     }

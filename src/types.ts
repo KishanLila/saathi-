@@ -129,6 +129,12 @@ export interface AppSettings {
   helperCount: number;
   activeHelper: string;
   lite2d: boolean;
+  characterSize: number;
+  characterRoam: boolean;
+  characterStay: boolean;
+  roamOthers: boolean;
+  characterX: number;
+  characterY: number;
   voiceLang: "en-IN" | "hi-IN" | "gu-IN";
   uiLang: "auto" | "en" | "hi" | "gu";
   overlayEnabled: boolean;

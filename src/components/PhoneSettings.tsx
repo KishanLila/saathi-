@@ -33,12 +33,14 @@ export function PhoneSettings({
   onClose,
   onOpen,
   onToggle,
+  onPatch,
 }: {
   settings: AppSettings;
   usagePercent: number;
   onClose: () => void;
   onOpen: (id: string) => void;
-  onToggle: (key: "notificationsOn" | "haptics" | "dataSharing" | "appLock" | "lite2d") => void;
+  onToggle: (key: "notificationsOn" | "haptics" | "dataSharing" | "appLock" | "lite2d" | "characterStay" | "helpersEnabled") => void;
+  onPatch?: (partial: Partial<AppSettings>) => void;
 }) {
   const [sheet, setSheet] = useState<"sharing" | "passkeys" | "">("");
   const name = accountName(settings);
@@ -98,6 +100,17 @@ export function PhoneSettings({
           <span>Lite 2D mode</span>
           <button className={`pill-switch ${settings.lite2d ? "on" : ""}`} aria-label="Lite 2D mode" onClick={() => onToggle("lite2d")} />
         </div>
+        <div className="settings-row">
+          <span>Roaming character</span>
+          <button className={`pill-switch ${settings.helpersEnabled ? "on" : ""}`} aria-label="Roaming character" onClick={() => onToggle("helpersEnabled")} />
+        </div>
+        <div className="settings-row">
+          <span>Stay still</span>
+          <button className={`pill-switch ${settings.characterStay ? "on" : ""}`} aria-label="Stay still" onClick={() => onToggle("characterStay")} />
+        </div>
+        <label className="settings-row">Character size
+          <input type="range" min="40" max="96" step="2" value={settings.characterSize} onChange={(e) => onPatch?.({ characterSize: Number(e.target.value) })} />
+        </label>
         <button className="settings-row" onClick={() => setSheet("sharing")}>
           <span>Data sharing</span>
           <span className="row-value">{settings.dataSharing ? "On" : "Off"}</span>
