@@ -1,5 +1,6 @@
 package app.lumen.assistant;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -24,6 +25,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -34,7 +36,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.core.app.NotificationCompat;
 import androidx.webkit.WebViewAssetLoader;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -66,6 +67,19 @@ public class OverlayService extends Service {
     private WindowManager.LayoutParams bubbleParams;
     private boolean appVisible = false;
     private boolean screenOn = true;
+    private final Runnable visibilityWatch = new Runnable() {
+        @Override
+        public void run() {
+            boolean visible = mainAppInForeground();
+            if (visible != appVisible) {
+                appVisible = visible;
+                rebuildBubble();
+            } else if (!visible && bubbleView == null && running) {
+                rebuildBubble();
+            }
+            handler.postDelayed(this, 1500);
+        }
+    };
     private String lastResultId = "";
     private String lastParcelStamp = "";
     private String lastChallengeId = "";
@@ -96,17 +110,30 @@ public class OverlayService extends Service {
         return running;
     }
 
+    @SuppressWarnings("deprecation")
+    static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_MULTI_PROCESS);
+    }
+
     public static void setAppVisible(Context context, boolean visible) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, 0);
+        SharedPreferences prefs = prefs(context);
         if (!prefs.getBoolean("enabled", false)) return;
         Intent intent = new Intent(context, OverlayService.class);
         intent.setAction(ACTION_APP);
         intent.putExtra("visible", visible);
+        startOverlay(context, intent);
+    }
+
+    static void startOverlay(Context context, Intent intent) {
         try {
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
             else context.startService(intent);
-        } catch (Exception error) {
-            CrashLog.write(context, "app visible: " + error);
+        } catch (Exception first) {
+            try {
+                context.startService(intent);
+            } catch (Exception error) {
+                CrashLog.write(context, "start overlay: " + error);
+            }
         }
     }
 
@@ -118,20 +145,20 @@ public class OverlayService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_START;
+        startOverlayForeground(notification("Floating helper is ready"));
         if (ACTION_STOP.equals(action)) {
-            getSharedPreferences(PREFS, 0).edit().putBoolean("enabled", false).apply();
+            prefs(this).edit().putBoolean("enabled", false).apply();
             stopSelf();
             return START_NOT_STICKY;
         }
-        startOverlayForeground(notification("Floating helper is ready"));
         if (ACTION_HIDE.equals(action)) {
-            getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
+            prefs(this).edit().putBoolean("helpersHidden", true).apply();
             rebuildBubble();
             startOverlayForeground(notification("Floating helper is hidden"));
             return START_STICKY;
         }
         if (ACTION_SHOW.equals(action)) {
-            getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", false).apply();
+            prefs(this).edit().putBoolean("helpersHidden", false).apply();
         }
         if (!Settings.canDrawOverlays(this)) {
             CrashLog.write(this, "overlay permission missing");
@@ -143,19 +170,24 @@ public class OverlayService extends Service {
         }
         if (ACTION_APP.equals(action) && intent != null) {
             appVisible = intent.getBooleanExtra("visible", false);
+        } else {
+            appVisible = mainAppInForeground();
         }
-        rebuildBubble();
         running = true;
-        getSharedPreferences(PREFS, 0).edit().putBoolean("enabled", true).apply();
+        prefs(this).edit().putBoolean("enabled", true).apply();
+        handler.post(this::rebuildBubble);
+        handler.removeCallbacks(visibilityWatch);
+        handler.postDelayed(visibilityWatch, 1500);
         return START_STICKY;
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        createChannel();
+        startOverlayForeground(notification("Floating helper is ready"));
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         CrashLog.install(this);
-        createChannel();
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -184,14 +216,10 @@ public class OverlayService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        if (getSharedPreferences(PREFS, 0).getBoolean("enabled", false) && Settings.canDrawOverlays(this)) {
+        if (prefs(this).getBoolean("enabled", false) && Settings.canDrawOverlays(this)) {
             Intent restart = new Intent(this, OverlayService.class);
             restart.setAction(ACTION_START);
-            try {
-                startForegroundService(restart);
-            } catch (Exception error) {
-                CrashLog.write(this, "restart: " + error);
-            }
+            startOverlay(this, restart);
         }
         super.onTaskRemoved(rootIntent);
     }
@@ -217,9 +245,13 @@ public class OverlayService extends Service {
     private void removeSafely(View view) {
         if (view == null) return;
         try {
-            if (view.isAttachedToWindow()) windowManager.removeView(view);
-        } catch (Exception error) {
-            CrashLog.write(this, "remove view: " + error);
+            windowManager.removeView(view);
+        } catch (Exception first) {
+            try {
+                windowManager.removeViewImmediate(view);
+            } catch (Exception error) {
+                CrashLog.write(this, "remove view: " + error);
+            }
         }
     }
 
@@ -231,8 +263,12 @@ public class OverlayService extends Service {
 
     private void rebuildBubble() {
         removeBubble();
-        if (getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false)) return;
-        if (appVisible) return;
+        if (prefs(this).getBoolean("helpersHidden", false)) return;
+        if (mainAppInForeground()) {
+            appVisible = true;
+            return;
+        }
+        appVisible = false;
         if (!screenOn) return;
         try {
             showNativeBubble();
@@ -246,10 +282,10 @@ public class OverlayService extends Service {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         int size = Math.round(56 * metrics.density);
         BubbleView view = new BubbleView(this);
-        view.setHelper(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja")));
+        view.setHelper(migrateHelper(prefs(this).getString("activeHelper", "raja")));
         bubbleParams = overlayParams(size, size);
         bubbleParams.gravity = Gravity.TOP | Gravity.START;
-        SharedPreferences prefs = getSharedPreferences(PREFS, 0);
+        SharedPreferences prefs = prefs(this);
         int savedX = prefs.getInt("bubbleX", -1);
         int savedY = prefs.getInt("bubbleY", -1);
         bubbleParams.x = savedX >= 0 ? savedX : Math.max(8, metrics.widthPixels - size - Math.round(16 * metrics.density));
@@ -258,6 +294,14 @@ public class OverlayService extends Service {
         view.setOnTouchListener(new BubbleDrag());
         windowManager.addView(view, bubbleParams);
         bubbleView = view;
+        view.post(() -> {
+            view.invalidate();
+            view.requestLayout();
+        });
+        handler.postDelayed(() -> {
+            if (bubbleView == view && view.getWidth() == 0) rebuildBubble();
+            else if (bubbleView == view) view.invalidate();
+        }, 700);
     }
 
     private void clampBubble() {
@@ -289,7 +333,7 @@ public class OverlayService extends Service {
             windowManager.updateViewLayout(bubbleView, bubbleParams);
         } catch (Exception ignored) {
         }
-        getSharedPreferences(PREFS, 0).edit().putInt("bubbleX", bubbleParams.x).putInt("bubbleY", bubbleParams.y).apply();
+        prefs(this).edit().putInt("bubbleX", bubbleParams.x).putInt("bubbleY", bubbleParams.y).apply();
     }
 
     private boolean overCloseTarget() {
@@ -316,7 +360,16 @@ public class OverlayService extends Service {
     private void openPanel(String rawHelperId) {
         String helperId = migrateHelper(rawHelperId);
         removePanel();
-        LinearLayout box = new LinearLayout(this);
+        LinearLayout box = new LinearLayout(this) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                    removePanel();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
         box.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
         card.setColor(0xF2FFFFFF);
@@ -326,12 +379,12 @@ public class OverlayService extends Service {
         box.setPadding(16, 16, 16, 16);
         box.setFocusableInTouchMode(true);
         try {
-            String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
+            String json = prefs(this).getString("settingsJson", "");
             JSONObject parsed = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
             parsed.put("activeHelper", helperId);
-            getSharedPreferences(PREFS, 0).edit().putString("settingsJson", parsed.toString()).putString("activeHelper", helperId).apply();
+            prefs(this).edit().putString("settingsJson", parsed.toString()).putString("activeHelper", helperId).apply();
         } catch (Exception ignored) {
-            getSharedPreferences(PREFS, 0).edit().putString("activeHelper", helperId).apply();
+            prefs(this).edit().putString("activeHelper", helperId).apply();
         }
 
         WebView web = new WebView(this);
@@ -351,8 +404,15 @@ public class OverlayService extends Service {
             }
 
             @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                CrashLog.write(OverlayService.this, "panel renderer gone");
+                handler.post(() -> openPanel(helperId));
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
-                String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
+                String json = prefs(OverlayService.this).getString("settingsJson", "");
                 if (json != null && !json.isEmpty() && !url.contains("lumen=1")) {
                     view.evaluateJavascript("localStorage.setItem('lumen.settings.v1'," + JSONObject.quote(json) + ");", value ->
                         view.loadUrl("https://appassets.androidplatform.net/assets/public/index.html?lumen=1#/overlay/" + helperId)
@@ -506,13 +566,17 @@ public class OverlayService extends Service {
             width,
             height,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
             PixelFormat.TRANSLUCENT
         );
     }
 
     private void pollGithub() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, 0);
+        SharedPreferences prefs = prefs(this);
         String owner = prefs.getString("githubOwner", "");
         String repo = prefs.getString("githubRepo", "");
         String branch = prefs.getString("githubBranch", "main");
@@ -562,7 +626,7 @@ public class OverlayService extends Service {
 
     private void listenNtfy() {
         while (running) {
-            String topic = getSharedPreferences(PREFS, 0).getString("ntfyTopic", "");
+            String topic = prefs(this).getString("ntfyTopic", "");
             if (topic == null || topic.isEmpty()) {
                 sleep(30000);
                 if (!running) return;
@@ -604,10 +668,13 @@ public class OverlayService extends Service {
     private Notification notification(String text) {
         Intent launch = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE);
-        boolean hidden = getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false);
+        boolean hidden = prefs(this).getBoolean("helpersHidden", false);
         Intent toggle = new Intent(this, OverlayService.class).setAction(hidden ? ACTION_SHOW : ACTION_HIDE);
         PendingIntent togglePending = PendingIntent.getService(this, 7, toggle, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new NotificationCompat.Builder(this, CHANNEL)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+            ? new Notification.Builder(this, CHANNEL)
+            : new Notification.Builder(this);
+        return builder
             .setContentTitle("Saathi helpers")
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -615,7 +682,6 @@ public class OverlayService extends Service {
             .addAction(0, hidden ? "Show" : "Hide", togglePending)
             .addAction(0, "Stop", PendingIntent.getService(this, 8, new Intent(this, OverlayService.class).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)
-            .setSilent(true)
             .build();
     }
 
@@ -625,6 +691,21 @@ public class OverlayService extends Service {
             channel.setDescription("Keeps the floating helper over other apps");
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
+    }
+
+    private boolean mainAppInForeground() {
+        ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (manager == null) return appVisible;
+        try {
+            for (ActivityManager.RunningAppProcessInfo info : manager.getRunningAppProcesses()) {
+                if (getPackageName().equals(info.processName)
+                    && info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private void sleep(long ms) {
@@ -672,9 +753,9 @@ public class OverlayService extends Service {
                 boolean close = moved && overCloseTarget();
                 hideCloseTarget();
                 if (!moved) {
-                    openPanel(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja")));
+                    openPanel(migrateHelper(prefs(OverlayService.this).getString("activeHelper", "raja")));
                 } else if (close) {
-                    getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
+                    prefs(OverlayService.this).edit().putBoolean("helpersHidden", true).apply();
                     rebuildBubble();
                     startOverlayForeground(notification("Floating helper is hidden"));
                 } else {

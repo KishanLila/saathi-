@@ -18,6 +18,8 @@ public class BubbleView extends View {
         ink.setStyle(Paint.Style.STROKE);
         ink.setStrokeWidth(4f);
         setContentDescription("Saathi helper");
+        setLayerType(LAYER_TYPE_SOFTWARE, null);
+        setWillNotDraw(false);
     }
 
     public void setHelper(String helper) {

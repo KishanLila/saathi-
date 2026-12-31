@@ -53,6 +53,7 @@
         <service
             android:name=".OverlayService"
             android:exported="false"
+            android:process=":overlay"
             android:stopWithTask="false"
             android:foregroundServiceType="specialUse"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
