@@ -7,6 +7,7 @@ import { derivSnapshot } from "../lib/deriv";
 import { fetchCrypto, fetchForex, fetchStockFromBrowser, yahooSymbol } from "../lib/markets";
 import { saveHtmlPage } from "../lib/pages";
 import { searchPastChats } from "../lib/memory";
+import { collectDiagnostics, diagnosticsPrompt } from "../lib/diagnostics";
 
 export interface ConnectorResult {
   text: string;
@@ -412,6 +413,48 @@ const TOOLS: Record<string, { spec: ToolSpec; enabled: (s: AppSettings) => boole
     },
     enabled: (s) => s.chatHistoryRecall !== false,
     run: async (args, settings) => ({ text: await searchPastChats(str(args, "query"), settings) }),
+  },
+  make_guide: {
+    spec: {
+      name: "make_guide",
+      description: "Return a step-by-step guide for a how-to, fix, setup, or process question. Include title and steps with instruction, and optional tip, warning, link, and check.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          steps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                instruction: { type: "string" },
+                tip: { type: "string" },
+                warning: { type: "string" },
+                check: { type: "string" },
+                link: { type: "object", properties: { label: { type: "string" }, url: { type: "string" } } },
+              },
+              required: ["title", "instruction"],
+            },
+          },
+        },
+        required: ["title", "steps"],
+      },
+    },
+    enabled: () => true,
+    run: async (args) => ({ text: JSON.stringify({ guide: { title: args.title, steps: args.steps } }) }),
+  },
+  system_diagnostics: {
+    spec: {
+      name: "system_diagnostics",
+      description: "Check Saathi phone permissions, overlay status, battery exemption, and the local crash log. Use this before troubleshooting Saathi or the phone.",
+      parameters: { type: "object", properties: {} },
+    },
+    enabled: () => true,
+    run: async () => {
+      const report = await collectDiagnostics();
+      return { text: `${diagnosticsPrompt(report)}\n${JSON.stringify({ guide: { title: "Fix Saathi on this phone", steps: report.steps } })}` };
+    },
   },
   load_skill: {
     spec: {

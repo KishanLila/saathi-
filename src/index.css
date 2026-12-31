@@ -902,6 +902,28 @@ html[data-theme="pastel"] .desktop-overlay-panel {
   }
 }
 
+.guide-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--card) 88%, white);
+  box-shadow: var(--shadow-1);
+}
+.guide-head, .guide-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
+.guide-progress, .guide-tip, .guide-check { font-size: var(--text-xs); color: var(--muted); }
+.guide-step h2 { font-size: var(--text-lg); margin: 0 0 var(--space-2); }
+.guide-step p, .guide-all span { font-size: var(--text-sm); }
+.guide-warning { color: var(--danger); font-size: var(--text-sm); }
+.guide-bar { height: 8px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.guide-bar span { display: block; height: 100%; background: var(--accent); }
+.guide-actions button, .guide-link, .guide-file { min-height: 44px; }
+.guide-all { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.guide-all button { width: 100%; text-align: left; display: grid; gap: 4px; }
+.guide-stuck { display: grid; gap: var(--space-2); }
+.guide-stuck textarea { width: 100%; min-height: 72px; }
+html[data-theme="pastel"] .guide-card { background: rgba(255,255,255,.82); }
+
 @media (prefers-reduced-motion: reduce) {
   .mascot, .char-figure, .talking-mouth .talk-b, .listen-dots .dot, .think-pattern, .char-trunk, .char-ear, .char-tail, .char-crest, .char-wing, .talk-avatar.listen, .talk-avatar.speak .mouth, .skeleton-avatar, .skeleton-lines span { animation: none !important; transition: none !important; }
   .mascot-layer.reduced .mascot { position: relative; transform: none !important; display: inline-block; }

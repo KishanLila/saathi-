@@ -28,6 +28,8 @@ interface LumenOverlayPlugin {
   scheduleAlarm(options: { id: string; title: string; body: string; at: number }): Promise<void>;
   consumeShare(): Promise<{ text?: string; imageDataUrl?: string }>;
   captureScreen(): Promise<{ dataUrl: string }>;
+  diagnostics(): Promise<OverlayStatus & { crashLog?: string; sdk?: number }>;
+  openDeepLink(options: { kind: string }): Promise<OverlayStatus>;
 }
 
 export interface OverlayConfig {
@@ -153,6 +155,23 @@ export async function consumeSharedPayload(): Promise<{ text?: string; imageData
   } catch {
     return null;
   }
+}
+
+export async function overlayDiagnostics(): Promise<OverlayStatus & { crashLog?: string }> {
+  if (!isNativeApp()) return { ...(await overlayStatus()), crashLog: "" };
+  try {
+    return await LumenOverlay.diagnostics();
+  } catch {
+    return { ...(await overlayStatus()), crashLog: "" };
+  }
+}
+
+export async function openFixLink(kind: string): Promise<void> {
+  if (!isNativeApp()) {
+    location.hash = "#/overlay-setup";
+    return;
+  }
+  await LumenOverlay.openDeepLink({ kind });
 }
 
 export async function captureScreen(): Promise<string> {

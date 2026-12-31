@@ -45,6 +45,9 @@ fn open_main(app: AppHandle, hash: String) -> Result<(), String> {
 fn set_click_through(app: AppHandle, ignore: bool) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("overlay") {
         window.set_ignore_cursor_events(ignore).map_err(|e| e.to_string())?;
+        if !ignore {
+            let _ = window.set_focus();
+        }
     }
     Ok(())
 }

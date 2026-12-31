@@ -25,6 +25,10 @@ export function DesktopOverlay({
 }) {
   const [panel, setPanel] = useState(false);
   useEffect(() => {
+    if (panel) void setClickThrough(false);
+  }, [panel]);
+
+  useEffect(() => {
     document.documentElement.classList.add("desktop-overlay");
     void setClickThrough(true);
     const onMove = (event: MouseEvent) => {

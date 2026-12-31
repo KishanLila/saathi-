@@ -41,7 +41,7 @@ import { UndoSnackbar } from "./components/UndoSnackbar";
 import { loadChallenges, loadParcels, loadResults } from "./lib/github";
 import { uid } from "./lib/ids";
 import type { LibraryFile } from "./lib/library";
-import { isNativeApp, overlayStatus, permissionsOnboarded, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
+import { isNativeApp, openFixLink, overlayStatus, permissionsOnboarded, startOverlay, stopOverlay, syncOverlay } from "./lib/native";
 import { PermissionBanner, PermissionSettings, PermissionWizard, criticalBannerSeen, markCriticalBannerSeen } from "./components/PermissionFlow";
 import { storeChatSummary } from "./lib/memory";
 import { loadSettings, saveSettings } from "./lib/settings";
@@ -61,7 +61,7 @@ const PAGES = ["chat", "home", "plugins", "connectors", "skills", "library", "ro
 
 function currentTab(): string {
   const hash = location.hash.replace("#/", "") || "";
-  if (hash.startsWith("overlay") || hash === "desktop-overlay" || hash === "android-characters") return hash;
+  if (hash.startsWith("overlay") || hash.startsWith("fix/") || hash === "desktop-overlay" || hash === "android-characters") return hash;
   if (!hash) return phoneLayout() ? "home" : "chat";
   if (hash === "settings" || hash.startsWith("settings/")) return "settings";
   return PAGES.includes(hash) ? hash : "chat";
@@ -416,6 +416,11 @@ export function App() {
 
   const overlay = tab.startsWith("overlay") || tab === "desktop-overlay" || tab === "android-characters";
   const page = useMemo(() => {
+    if (tab.startsWith("fix/")) {
+      const kind = tab.slice(4) || "app";
+      void openFixLink(kind);
+      return <OverlaySetup settings={settings} onChange={setSettings} />;
+    }
     if (tab.startsWith("overlay-setup")) return <OverlaySetup settings={settings} onChange={setSettings} />;
     if (tab.startsWith("overlay")) return <OverlayChat settings={settings} onSettings={setSettings} />;
     if (tab === "home") {

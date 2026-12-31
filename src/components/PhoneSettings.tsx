@@ -93,6 +93,16 @@ export function PhoneSettings({
           <span className="row-value">{languageLabel(settings.uiLang)}</span>
           <span className="chevron">›</span>
         </button>
+        <button className="settings-row" onClick={() => onOpen("answers")}>
+          <span>Answer style</span>
+          <span className="row-value">{settings.answerStyle === "step" ? "Always step by step" : settings.answerStyle === "normal" ? "Normal" : "Auto"}</span>
+          <span className="chevron">›</span>
+        </button>
+        <button className="settings-row" onClick={() => onOpen("permissions")}>
+          <span>Floating helper</span>
+          <span className="row-value">{settings.overlayEnabled ? "On" : "Off"}</span>
+          <span className="chevron">›</span>
+        </button>
         <div className="settings-row">
           <span>Haptics</span>
           <button className={`pill-switch ${settings.haptics ? "on" : ""}`} aria-label="Haptics" onClick={() => onToggle("haptics")} />

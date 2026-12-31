@@ -45,7 +45,7 @@ public class LumenOverlayPlugin extends Plugin {
         }
         Intent intent = new Intent(getContext(), OverlayService.class);
         intent.setAction(OverlayService.ACTION_START);
-        ContextCompat.startForegroundService(getContext(), intent);
+        OverlayService.startOverlay(getContext(), intent);
         prefs().edit().putBoolean("enabled", true).apply();
         call.resolve(statusObject());
     }
@@ -152,7 +152,7 @@ public class LumenOverlayPlugin extends Plugin {
         if (prefs().getBoolean("enabled", false) && Settings.canDrawOverlays(getContext())) {
             Intent intent = new Intent(getContext(), OverlayService.class);
             intent.setAction(OverlayService.ACTION_SYNC);
-            ContextCompat.startForegroundService(getContext(), intent);
+            OverlayService.startOverlay(getContext(), intent);
         }
         call.resolve();
     }
@@ -221,12 +221,39 @@ public class LumenOverlayPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void diagnostics(PluginCall call) {
+        JSObject out = statusObject();
+        out.put("crashLog", CrashLog.tail(getContext(), 40));
+        out.put("sdk", Build.VERSION.SDK_INT);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void openDeepLink(PluginCall call) {
+        String kind = call.getString("kind", "app");
+        Intent intent;
+        if ("overlay".equals(kind)) {
+            intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+        } else if ("battery".equals(kind)) {
+            intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+        } else if ("notifications".equals(kind) && Build.VERSION.SDK_INT >= 26) {
+            intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        } else {
+            intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
     public void showBubble(PluginCall call) {
         Intent intent = new Intent(getContext(), OverlayService.class);
         intent.setAction(OverlayService.ACTION_BUBBLE);
         intent.putExtra("title", call.getString("title", "Saathi"));
         intent.putExtra("body", call.getString("body", ""));
-        ContextCompat.startForegroundService(getContext(), intent);
+        OverlayService.startOverlay(getContext(), intent);
         call.resolve();
     }
 
@@ -271,14 +298,24 @@ public class LumenOverlayPlugin extends Plugin {
         call.resolve();
     }
 
+    private boolean overlayRunning() {
+        android.app.ActivityManager manager = (android.app.ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager != null) {
+            for (android.app.ActivityManager.RunningServiceInfo info : manager.getRunningServices(40)) {
+                if (OverlayService.class.getName().equals(info.service.getClassName())) return true;
+            }
+        }
+        return false;
+    }
+
     private SharedPreferences prefs() {
-        return getContext().getSharedPreferences(OverlayService.PREFS, 0);
+        return OverlayService.prefs(getContext());
     }
 
     private JSObject statusObject() {
         JSObject out = new JSObject();
         out.put("native", true);
-        out.put("running", OverlayService.isRunning());
+        out.put("running", overlayRunning());
         out.put("overlayGranted", Settings.canDrawOverlays(getContext()));
         boolean notifications = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
         out.put("notificationsGranted", notifications);

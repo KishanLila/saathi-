@@ -53,7 +53,10 @@
         <service
             android:name=".OverlayService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:process=":overlay"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Draw helper characters over other apps after the user grants overlay permission" />
