@@ -121,6 +121,13 @@ export function SettingsDialog({
                   </select>
                 </label>
                 <label>Accent colour<input type="color" value={settings.accent} onChange={(e) => patch({ accent: e.target.value })} /></label>
+                <label>Answer style
+                  <select value={settings.answerStyle || "auto"} onChange={(e) => patch({ answerStyle: e.target.value as AppSettings["answerStyle"] })}>
+                    <option value="auto">Auto</option>
+                    <option value="step">Always step by step</option>
+                    <option value="normal">Normal</option>
+                  </select>
+                </label>
                 <label>Language
                   <select value={settings.uiLang} onChange={(e) => patch({ uiLang: e.target.value as AppSettings["uiLang"] })}>
                     <option value="auto">Follow system</option>

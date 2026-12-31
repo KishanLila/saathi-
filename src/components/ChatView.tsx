@@ -26,6 +26,8 @@ import type { SaathiBot } from "../lib/bots";
 import { extractHtmlPage, saveHtmlPage } from "../lib/pages";
 import type { AppSettings, ChatMessage, ChatThread, ImagePart } from "../types";
 import { Markdown } from "./Markdown";
+import { GuideCard } from "./GuideCard";
+import { wantsGuide } from "../lib/guide";
 import { TalkMode } from "./TalkMode";
 
 export function ChatView({
@@ -77,6 +79,8 @@ export function ChatView({
   const [memoryChip, setMemoryChip] = useState<{ id: string; text: string; kind: "saved" | "forgot"; removed?: MemoryItem[] } | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
   const [openMessage, setOpenMessage] = useState("");
+  const forceGuideRef = useRef(false);
+  const pendingShotRef = useRef<ImagePart | null>(null);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [routineNames, setRoutineNames] = useState<string[]>([]);
   const botId = bot?.id || "saathi";
@@ -222,7 +226,7 @@ export function ChatView({
       role: "user",
       content: text,
       createdAt: Date.now(),
-      images: images.length ? images : undefined,
+      images: pendingShotRef.current ? [pendingShotRef.current, ...images] : images.length ? images : undefined,
       attachments: attachments.length ? attachments : undefined,
       replyTo: replyTo?.id,
     };
@@ -246,6 +250,7 @@ export function ChatView({
       messages: [...chat.messages, userMsg],
     };
     if (!forced) setInput("");
+    pendingShotRef.current = null;
     setImages([]);
     setAttachments([]);
     await refresh(chat);
@@ -293,6 +298,7 @@ export function ChatView({
           settings: chatSettings,
           messages: promptMessages,
           system,
+          forceGuide: forceGuideRef.current || wantsGuide(text, settings.answerStyle || "auto"),
           handlers: {
             signal: controller.signal,
             onText: (chunk) => {
@@ -312,6 +318,8 @@ export function ChatView({
         assistant.providerContents = result.providerContents;
         assistant.providerToolCalls = result.providerToolCalls;
         assistant.providerMessages = result.providerMessages;
+        assistant.guide = result.guide;
+        if (result.guide) assistant.content = result.guide.title;
         const html = extractHtmlPage(assistant.content);
         if (html) {
           const page = await saveHtmlPage(chat.title || "Report", html);
@@ -349,6 +357,7 @@ export function ChatView({
     } finally {
       setBusy(false);
       abortRef.current = null;
+      forceGuideRef.current = false;
     }
     return lastText;
   }
@@ -595,7 +604,17 @@ export function ChatView({
                       <span key={file.libraryId || file.name} className="attach-chip">{file.name}</span>
                     ))}
                     {message.replyTo && <p className="muted">Reply</p>}
-                    {message.role === "assistant" ? <Markdown text={message.content || (busy ? "…" : "")} /> : <p>{message.content}</p>}
+                    {message.guide ? (
+                      <GuideCard
+                        guide={message.guide}
+                        settings={settings}
+                        onChange={(guide) => void patchMessage(message.id, { guide })}
+                        onStuck={(note, image) => {
+                          if (image) pendingShotRef.current = { mimeType: "image/png", dataUrl: image, name: "stuck.png" };
+                          void send(`I'm stuck on step ${message.guide!.index + 1} of "${message.guide!.title}". ${note} Please adapt the next steps.`);
+                        }}
+                      />
+                    ) : message.role === "assistant" ? <Markdown text={message.content || (busy ? "…" : "")} /> : <p>{message.content}</p>}
                     {message.error && message.errorDetail && (
                       <details className="error-details">
                         <summary>Details</summary>
@@ -617,6 +636,13 @@ export function ChatView({
                         <button onClick={() => void navigator.clipboard.writeText(`${location.href.split("#")[0]}#/chat/${activeId}/${message.id}`)}>Copy link</button>
                         {message.role === "assistant" && (
                           <button onClick={() => void playMessage(message)}>{speakingId === message.id ? "Stop" : "Play"}</button>
+                        )}
+                        {message.role === "assistant" && !message.guide && (
+                          <button onClick={() => {
+                            const previous = [...(active?.messages || [])].reverse().find((item) => item.role === "user");
+                            forceGuideRef.current = true;
+                            if (previous) void send(`Make it step by step. ${previous.content}`);
+                          }}>Make it step by step</button>
                         )}
                         {message.attachments?.map((file) => (
                           <button key={file.libraryId || file.name} onClick={() => file.libraryId && void downloadAttachment(file.libraryId, file.name)}>Download</button>

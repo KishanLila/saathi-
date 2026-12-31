@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "../lib/i18n";
+import { collectDiagnostics } from "../lib/diagnostics";
 import {
   isNativeApp,
   overlayStatus,
@@ -15,9 +16,12 @@ import type { AppSettings } from "../types";
 export function OverlaySetup({ settings, onChange }: { settings: AppSettings; onChange: (next: AppSettings) => void }) {
   const [status, setStatus] = useState<OverlayStatus | null>(null);
   const [note, setNote] = useState("");
+  const [crashLog, setCrashLog] = useState("");
 
   async function refresh() {
     setStatus(await overlayStatus());
+    const report = await collectDiagnostics().catch(() => null);
+    setCrashLog(report?.crashLog || "");
   }
 
   useEffect(() => {
@@ -38,6 +42,7 @@ export function OverlaySetup({ settings, onChange }: { settings: AppSettings; on
   return (
     <div className="page">
       <h1>{t(settings.uiLang, "overlaySetup")}</h1>
+      <p className="guide-progress">Floating helper: {status?.running && status.overlayGranted ? "On" : status && !status.overlayGranted ? "Needs permission" : "Off"}</p>
       <p>{t(settings.uiLang, "overlaySetupBody")}</p>
       {!isNativeApp() && <p className="hint">{t(settings.uiLang, "overlayNativeOnly")}</p>}
       <section className="card">
@@ -74,7 +79,14 @@ export function OverlaySetup({ settings, onChange }: { settings: AppSettings; on
         >
           {t(settings.uiLang, "stopOverlay")}
         </button>
+        <button onClick={() => { location.hash = "#/chat"; localStorage.setItem("saathi.draft", "How do I fix the Saathi floating helper on this phone?"); window.dispatchEvent(new Event("saathi-draft")); }}>Fix a problem</button>
         <p className="hint">{note}</p>
+        {crashLog && (
+          <details className="error-details">
+            <summary>Crash log</summary>
+            <pre>{crashLog}</pre>
+          </details>
+        )}
         {status && (
           <p className="muted">
             Overlay {status.overlayGranted ? "granted" : "needed"} · Notifications {status.notificationsGranted ? "granted" : "needed"} · Mic{" "}

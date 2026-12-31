@@ -19,6 +19,7 @@ const TITLES: Record<string, string> = {
   notifications: "Notifications",
   appearance: "Appearance",
   language: "Language",
+  answers: "Answer style",
   vault: "Vault",
   plugins: "Connect apps",
   texting: "Texting",
@@ -189,6 +190,18 @@ export function PhoneSettingsPage({
           <label>Character size {settings.characterSize}
             <input type="range" min="40" max="96" step="2" value={settings.characterSize} onChange={(e) => patch({ characterSize: Number(e.target.value) })} />
           </label>
+        </div>
+      )}
+
+      {page === "answers" && (
+        <div className="settings-card">
+          {([["auto", "Auto"], ["step", "Always step by step"], ["normal", "Normal"]] as const).map(([id, label]) => (
+            <button key={id} className="settings-row" onClick={() => patch({ answerStyle: id })}>
+              <span>{label}</span>
+              {settings.answerStyle === id && <span className="row-value">On</span>}
+            </button>
+          ))}
+          <p className="hint">Auto uses a guide for how-to, fix, setup, and process questions. Simple questions stay short.</p>
         </div>
       )}
 

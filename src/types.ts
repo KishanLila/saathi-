@@ -34,6 +34,7 @@ export interface ChatMessage {
   providerContents?: { role: string; parts: Record<string, unknown>[] }[];
   providerToolCalls?: Record<string, unknown>[];
   providerMessages?: Record<string, unknown>[];
+  guide?: import("./lib/guide").GuideState;
 }
 
 export interface GmailDraft {
@@ -142,6 +143,7 @@ export interface AppSettings {
   voiceLang: "en-IN" | "hi-IN" | "gu-IN";
   uiLang: "auto" | "en" | "hi" | "gu";
   overlayEnabled: boolean;
+  answerStyle: "auto" | "step" | "normal";
   autoSpeak: boolean;
   voiceName: string;
   voiceRate: number;

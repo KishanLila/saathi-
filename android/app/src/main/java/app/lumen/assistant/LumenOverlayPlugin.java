@@ -221,6 +221,33 @@ public class LumenOverlayPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void diagnostics(PluginCall call) {
+        JSObject out = statusObject();
+        out.put("crashLog", CrashLog.tail(getContext(), 40));
+        out.put("sdk", Build.VERSION.SDK_INT);
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void openDeepLink(PluginCall call) {
+        String kind = call.getString("kind", "app");
+        Intent intent;
+        if ("overlay".equals(kind)) {
+            intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
+        } else if ("battery".equals(kind)) {
+            intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+        } else if ("notifications".equals(kind) && Build.VERSION.SDK_INT >= 26) {
+            intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        } else {
+            intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        call.resolve(statusObject());
+    }
+
+    @PluginMethod
     public void showBubble(PluginCall call) {
         Intent intent = new Intent(getContext(), OverlayService.class);
         intent.setAction(OverlayService.ACTION_BUBBLE);

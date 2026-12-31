@@ -18,6 +18,19 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         saveShare(getIntent());
+        CrashLog.install(this);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        OverlayService.setAppVisible(this, true);
+    }
+
+    @Override
+    public void onPause() {
+        OverlayService.setAppVisible(this, false);
+        super.onPause();
     }
 
     @Override

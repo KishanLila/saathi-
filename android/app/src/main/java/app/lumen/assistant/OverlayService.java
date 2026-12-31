@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Handler;
@@ -18,6 +19,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -26,22 +28,19 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import androidx.webkit.WebViewAssetLoader;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.app.NotificationCompat;
+import androidx.webkit.WebViewAssetLoader;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -53,34 +52,23 @@ public class OverlayService extends Service {
     public static final String ACTION_BUBBLE = "app.lumen.assistant.OVERLAY_BUBBLE";
     public static final String ACTION_HIDE = "app.lumen.assistant.OVERLAY_HIDE";
     public static final String ACTION_SHOW = "app.lumen.assistant.OVERLAY_SHOW";
+    public static final String ACTION_APP = "app.lumen.assistant.OVERLAY_APP";
     private static final String CHANNEL = "lumen_overlay";
     private static boolean running = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final List<Walker> walkers = new ArrayList<>();
     private WindowManager windowManager;
-    private TextView bubble;
+    private TextView notice;
     private View panel;
-    private WebView characterStage;
-    private WindowManager.LayoutParams stageParams;
+    private View scrim;
+    private View closeTarget;
+    private BubbleView bubbleView;
+    private WindowManager.LayoutParams bubbleParams;
+    private boolean appVisible = false;
     private boolean screenOn = true;
     private String lastResultId = "";
     private String lastParcelStamp = "";
     private String lastChallengeId = "";
-
-    private final Runnable animator = new Runnable() {
-        @Override
-        public void run() {
-            if (!screenOn) return;
-            DisplayMetrics metrics = getResources().getDisplayMetrics();
-            for (Walker walker : walkers) {
-                walker.step(metrics.widthPixels);
-                walker.view.tick();
-                windowManager.updateViewLayout(walker.view, walker.params);
-            }
-            handler.postDelayed(this, 80);
-        }
-    };
 
     private final Runnable poller = new Runnable() {
         @Override
@@ -95,19 +83,31 @@ public class OverlayService extends Service {
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                 screenOn = false;
-                handler.removeCallbacks(animator);
-                if (characterStage != null) characterStage.onPause();
             } else if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                 screenOn = true;
-                handler.removeCallbacks(animator);
-                handler.post(animator);
-                if (characterStage != null) characterStage.onResume();
+                clampBubble();
+            } else if (Intent.ACTION_CONFIGURATION_CHANGED.equals(intent.getAction())) {
+                clampBubble();
             }
         }
     };
 
     public static boolean isRunning() {
         return running;
+    }
+
+    public static void setAppVisible(Context context, boolean visible) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, 0);
+        if (!prefs.getBoolean("enabled", false)) return;
+        Intent intent = new Intent(context, OverlayService.class);
+        intent.setAction(ACTION_APP);
+        intent.putExtra("visible", visible);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
+            else context.startService(intent);
+        } catch (Exception error) {
+            CrashLog.write(context, "app visible: " + error);
+        }
     }
 
     @Override
@@ -119,29 +119,32 @@ public class OverlayService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(action)) {
+            getSharedPreferences(PREFS, 0).edit().putBoolean("enabled", false).apply();
             stopSelf();
             return START_NOT_STICKY;
         }
+        startOverlayForeground(notification("Floating helper is ready"));
         if (ACTION_HIDE.equals(action)) {
             getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
-            rebuildWalkers();
-            startForeground(42, notification("Helpers are hidden"));
+            rebuildBubble();
+            startOverlayForeground(notification("Floating helper is hidden"));
             return START_STICKY;
         }
         if (ACTION_SHOW.equals(action)) {
             getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", false).apply();
         }
-        startForeground(42, notification("Helpers are walking on your screen"));
         if (!Settings.canDrawOverlays(this)) {
+            CrashLog.write(this, "overlay permission missing");
             stopSelf();
             return START_NOT_STICKY;
         }
         if (ACTION_BUBBLE.equals(action) && intent != null) {
-            showBubble(intent.getStringExtra("title"), intent.getStringExtra("body"));
+            showNotice(intent.getStringExtra("title"), intent.getStringExtra("body"));
         }
-        if (walkers.isEmpty() || ACTION_SYNC.equals(action) || ACTION_START.equals(action)) {
-            rebuildWalkers();
+        if (ACTION_APP.equals(action) && intent != null) {
+            appVisible = intent.getBooleanExtra("visible", false);
         }
+        rebuildBubble();
         running = true;
         getSharedPreferences(PREFS, 0).edit().putBoolean("enabled", true).apply();
         return START_STICKY;
@@ -151,12 +154,14 @@ public class OverlayService extends Service {
     public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        CrashLog.install(this);
         createChannel();
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
-        registerReceiver(screenReceiver, filter);
-        handler.post(animator);
+        filter.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(screenReceiver, filter);
         handler.post(poller);
         new Thread(this::listenNtfy).start();
     }
@@ -169,120 +174,133 @@ public class OverlayService extends Service {
             unregisterReceiver(screenReceiver);
         } catch (Exception ignored) {
         }
-        for (Walker walker : walkers) {
-            try {
-                windowManager.removeView(walker.view);
-            } catch (Exception ignored) {
-            }
-        }
-        walkers.clear();
-        removeCharacterStage();
+        removeBubble();
         removePanel();
-        if (bubble != null) {
-            try {
-                windowManager.removeView(bubble);
-            } catch (Exception ignored) {
-            }
-            bubble = null;
-        }
+        hideCloseTarget();
+        removeSafely(notice);
+        notice = null;
         super.onDestroy();
     }
 
-    private boolean liteCharacters() {
-        String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
-        if (json == null || json.isEmpty()) return false;
-        try {
-            return true;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private void removeCharacterStage() {
-        if (characterStage == null) return;
-        try {
-            windowManager.removeView(characterStage);
-        } catch (Exception ignored) {
-        }
-        characterStage.destroy();
-        characterStage = null;
-        stageParams = null;
-    }
-
-    private void showCharacterStage() {
-        removeCharacterStage();
-        DisplayMetrics metrics = getResources().getDisplayMetrics();
-        WebView web = new WebView(this);
-        web.setBackgroundColor(0x00000000);
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-            .build();
-        web.addJavascriptInterface(new StageBridge(), "SaathiOverlay");
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return loader.shouldInterceptRequest(request.getUrl());
-            }
-
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
-                if (json != null && !json.isEmpty() && !url.contains("lumen=1")) {
-                    view.evaluateJavascript("localStorage.setItem('lumen.settings.v1'," + JSONObject.quote(json) + ");", value ->
-                        view.loadUrl("https://appassets.androidplatform.net/assets/public/index.html?lumen=1#/android-characters")
-                    );
-                }
-            }
-        });
-        web.loadUrl("https://appassets.androidplatform.net/assets/public/index.html#/android-characters");
-        int size = Math.round(72 * metrics.density);
-        stageParams = overlayParams(size, size);
-        stageParams.gravity = Gravity.TOP | Gravity.START;
-        stageParams.x = Math.max(8, metrics.widthPixels - size - 16);
-        stageParams.y = Math.max(80, metrics.heightPixels - size - 180);
-        windowManager.addView(web, stageParams);
-        characterStage = web;
-    }
-
-    private void rebuildWalkers() {
-        for (Walker walker : walkers) {
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (getSharedPreferences(PREFS, 0).getBoolean("enabled", false) && Settings.canDrawOverlays(this)) {
+            Intent restart = new Intent(this, OverlayService.class);
+            restart.setAction(ACTION_START);
             try {
-                windowManager.removeView(walker.view);
-            } catch (Exception ignored) {
+                startForegroundService(restart);
+            } catch (Exception error) {
+                CrashLog.write(this, "restart: " + error);
             }
         }
-        walkers.clear();
-        removeCharacterStage();
-        if (getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false)) return;
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        clampBubble();
+    }
+
+    private void startOverlayForeground(Notification notification) {
         try {
-            showCharacterStage();
-            return;
-        } catch (Exception ignored) {
-            removeCharacterStage();
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(42, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(42, notification);
+            }
+        } catch (Exception error) {
+            CrashLog.write(this, "foreground: " + error);
         }
-        SharedPreferences prefs = getSharedPreferences(PREFS, 0);
-        int count = prefs.getBoolean("roamOthers", false) ? Math.max(1, Math.min(5, prefs.getInt("helperCount", 1))) : 1;
-        String[] ids = { "raja", "gaju", "mira", "pando", "ullu" };
-        int[] colors = { 0xFFE8B86D, 0xFFF0C14A, 0xFF7EB6FF, 0xFFF0A0C0, 0xFF7DDBB0 };
-        int[] accents = { 0xFFFFF1D2, 0xFFFFF4CC, 0xFFE5F1FF, 0xFFFFE6F0, 0xFFE5FFF4 };
+    }
+
+    private void removeSafely(View view) {
+        if (view == null) return;
+        try {
+            if (view.isAttachedToWindow()) windowManager.removeView(view);
+        } catch (Exception error) {
+            CrashLog.write(this, "remove view: " + error);
+        }
+    }
+
+    private void removeBubble() {
+        removeSafely(bubbleView);
+        bubbleView = null;
+        bubbleParams = null;
+    }
+
+    private void rebuildBubble() {
+        removeBubble();
+        if (getSharedPreferences(PREFS, 0).getBoolean("helpersHidden", false)) return;
+        if (appVisible) return;
+        if (!screenOn) return;
+        try {
+            showNativeBubble();
+        } catch (Exception error) {
+            CrashLog.write(this, "bubble: " + error);
+            removeBubble();
+        }
+    }
+
+    private void showNativeBubble() {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
-        for (int i = 0; i < count; i++) {
-            HelperView view = new HelperView(this);
-            view.setPalette(colors[i], accents[i]);
-            int size = Math.round(60 * metrics.density);
-            WindowManager.LayoutParams params = overlayParams(size, size);
-            params.gravity = Gravity.TOP | Gravity.START;
-            params.x = 24 + i * 70;
-            params.y = Math.max(180, metrics.heightPixels / 3 + (i % 3) * 90);
-            final String helperId = ids[i];
-            view.setOnTouchListener(new TapDrag(params, () -> openPanel(helperId)));
-            windowManager.addView(view, params);
-            walkers.add(new Walker(view, params, i % 2 == 0 ? 1 : -1));
+        int size = Math.round(56 * metrics.density);
+        BubbleView view = new BubbleView(this);
+        view.setHelper(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja")));
+        bubbleParams = overlayParams(size, size);
+        bubbleParams.gravity = Gravity.TOP | Gravity.START;
+        SharedPreferences prefs = getSharedPreferences(PREFS, 0);
+        int savedX = prefs.getInt("bubbleX", -1);
+        int savedY = prefs.getInt("bubbleY", -1);
+        bubbleParams.x = savedX >= 0 ? savedX : Math.max(8, metrics.widthPixels - size - Math.round(16 * metrics.density));
+        bubbleParams.y = savedY >= 0 ? savedY : Math.max(80, metrics.heightPixels - size - Math.round(180 * metrics.density));
+        clampParams(bubbleParams, size, metrics);
+        view.setOnTouchListener(new BubbleDrag());
+        windowManager.addView(view, bubbleParams);
+        bubbleView = view;
+    }
+
+    private void clampBubble() {
+        if (bubbleView == null || bubbleParams == null) return;
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        clampParams(bubbleParams, bubbleParams.width, metrics);
+        try {
+            windowManager.updateViewLayout(bubbleView, bubbleParams);
+        } catch (Exception error) {
+            CrashLog.write(this, "clamp: " + error);
         }
+    }
+
+    private void clampParams(WindowManager.LayoutParams params, int size, DisplayMetrics metrics) {
+        int maxX = Math.max(8, metrics.widthPixels - size - 8);
+        int maxY = Math.max(8, metrics.heightPixels - size - 8);
+        params.x = Math.max(8, Math.min(params.x, maxX));
+        params.y = Math.max(8, Math.min(params.y, maxY));
+    }
+
+    private void snapBubble() {
+        if (bubbleView == null || bubbleParams == null) return;
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int size = bubbleParams.width;
+        int mid = metrics.widthPixels / 2;
+        bubbleParams.x = bubbleParams.x + size / 2 < mid ? 8 : Math.max(8, metrics.widthPixels - size - 8);
+        clampParams(bubbleParams, size, metrics);
+        try {
+            windowManager.updateViewLayout(bubbleView, bubbleParams);
+        } catch (Exception ignored) {
+        }
+        getSharedPreferences(PREFS, 0).edit().putInt("bubbleX", bubbleParams.x).putInt("bubbleY", bubbleParams.y).apply();
+    }
+
+    private boolean overCloseTarget() {
+        if (closeTarget == null || bubbleParams == null) return false;
+        DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int size = bubbleParams.width;
+        int cx = bubbleParams.x + size / 2;
+        int cy = bubbleParams.y + size / 2;
+        int targetY = metrics.heightPixels - Math.round(60 * metrics.density);
+        int targetX = metrics.widthPixels / 2;
+        return Math.abs(cx - targetX) < Math.round(72 * metrics.density) && Math.abs(cy - targetY) < Math.round(72 * metrics.density);
     }
 
     private String migrateHelper(String helperId) {
@@ -301,11 +319,12 @@ public class OverlayService extends Service {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
-        card.setColor(0xF21C1C1C);
+        card.setColor(0xF2FFFFFF);
         card.setCornerRadius(48f);
-        card.setStroke(2, 0xFF3A3A3A);
+        card.setStroke(2, 0x33C4A1FF);
         box.setBackground(card);
         box.setPadding(16, 16, 16, 16);
+        box.setFocusableInTouchMode(true);
         try {
             String json = getSharedPreferences(PREFS, 0).getString("settingsJson", "");
             JSONObject parsed = new JSONObject(json == null || json.isEmpty() ? "{}" : json);
@@ -320,6 +339,8 @@ public class OverlayService extends Service {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
         WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
@@ -349,28 +370,57 @@ public class OverlayService extends Service {
         box.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout row = new LinearLayout(this);
-        Button open = styledButton("Open app", 0xFFF4F4F4, 0xFF121212);
+        Button open = styledButton("Open app", 0xFF1B1A5E, 0xFFFFFFFF);
         open.setOnClickListener(v -> {
             Intent launch = new Intent(this, MainActivity.class);
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(launch);
             removePanel();
         });
-        Button close = styledButton("Close", 0xFF2A2A2A, 0xFFF4F4F4);
+        Button close = styledButton("Close", 0xFFEDE7FF, 0xFF1B1A5E);
         close.setOnClickListener(v -> removePanel());
         row.addView(open);
         row.addView(close);
         box.addView(row);
+        box.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                removePanel();
+                return true;
+            }
+            return false;
+        });
 
         DisplayMetrics metrics = getResources().getDisplayMetrics();
-        WindowManager.LayoutParams params = overlayParams(Math.min(metrics.widthPixels - 32, 720), Math.min(metrics.heightPixels / 2, 780));
-        params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        WindowManager.LayoutParams params = overlayParams(Math.round(metrics.widthPixels * 0.9f), Math.round(metrics.heightPixels * 0.6f));
+        params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        params.y = 48;
-        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-        windowManager.addView(box, params);
-        panel = box;
-        getSharedPreferences(PREFS, 0).edit().putString("activeHelper", helperId).apply();
+        params.y = Math.round(24 * metrics.density);
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE;
+        showScrim();
+        try {
+            windowManager.addView(box, params);
+            panel = box;
+            box.requestFocus();
+            web.requestFocus();
+        } catch (Exception error) {
+            CrashLog.write(this, "panel: " + error);
+            removePanel();
+        }
+    }
+
+    private void showScrim() {
+        if (scrim != null) return;
+        View view = new FrameLayout(this);
+        view.setBackgroundColor(0x33000000);
+        view.setOnClickListener(v -> removePanel());
+        WindowManager.LayoutParams params = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        try {
+            windowManager.addView(view, params);
+            scrim = view;
+        } catch (Exception error) {
+            CrashLog.write(this, "scrim: " + error);
+        }
     }
 
     private Button styledButton(String label, int background, int text) {
@@ -385,8 +435,6 @@ public class OverlayService extends Service {
         return button;
     }
 
-    private View closeTarget;
-
     private void showCloseTarget() {
         if (closeTarget != null) return;
         TextView target = new TextView(this);
@@ -394,57 +442,58 @@ public class OverlayService extends Service {
         target.setTextColor(0xFFFFFFFF);
         target.setTextSize(28f);
         target.setGravity(Gravity.CENTER);
-        target.setBackgroundColor(0xE62A2A2A);
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        shape.setColor(0xE61B1A5E);
+        target.setBackground(shape);
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         int size = Math.round(64 * metrics.density);
         WindowManager.LayoutParams params = overlayParams(size, size);
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         params.y = Math.round(28 * metrics.density);
-        windowManager.addView(target, params);
-        closeTarget = target;
+        try {
+            windowManager.addView(target, params);
+            closeTarget = target;
+        } catch (Exception error) {
+            CrashLog.write(this, "close target: " + error);
+        }
     }
 
     private void hideCloseTarget() {
-        if (closeTarget == null) return;
-        try {
-            windowManager.removeView(closeTarget);
-        } catch (Exception ignored) {
-        }
+        removeSafely(closeTarget);
         closeTarget = null;
     }
 
     private void removePanel() {
-        if (panel != null) {
-            try {
-                windowManager.removeView(panel);
-            } catch (Exception ignored) {
-            }
-            panel = null;
-        }
+        removeSafely(panel);
+        panel = null;
+        removeSafely(scrim);
+        scrim = null;
     }
 
-    private void showBubble(String title, String body) {
+    private void showNotice(String title, String body) {
         handler.post(() -> {
-            if (bubble == null) {
-                bubble = new TextView(this);
-                bubble.setBackgroundColor(0xFFFFF8EA);
-                bubble.setTextColor(0xFF1A1408);
-                bubble.setPadding(18, 12, 18, 12);
+            if (notice == null) {
+                notice = new TextView(this);
+                notice.setBackgroundColor(0xFFFFF8EA);
+                notice.setTextColor(0xFF1A1408);
+                notice.setPadding(18, 12, 18, 12);
                 WindowManager.LayoutParams params = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
                 params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
                 params.y = 80;
-                windowManager.addView(bubble, params);
+                try {
+                    windowManager.addView(notice, params);
+                } catch (Exception error) {
+                    CrashLog.write(this, "notice: " + error);
+                    notice = null;
+                    return;
+                }
             }
             String text = (title == null ? "Saathi" : title) + (body == null || body.isEmpty() ? "" : "\n" + body);
-            bubble.setText(text.length() > 180 ? text.substring(0, 180) : text);
+            notice.setText(text.length() > 180 ? text.substring(0, 180) : text);
             handler.postDelayed(() -> {
-                if (bubble != null) {
-                    try {
-                        windowManager.removeView(bubble);
-                    } catch (Exception ignored) {
-                    }
-                    bubble = null;
-                }
+                removeSafely(notice);
+                notice = null;
             }, 6000);
             NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             manager.notify(43, notification(title == null ? "Saathi update" : title));
@@ -453,14 +502,13 @@ public class OverlayService extends Service {
 
     private WindowManager.LayoutParams overlayParams(int width, int height) {
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+        return new WindowManager.LayoutParams(
             width,
             height,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         );
-        return params;
     }
 
     private void pollGithub() {
@@ -478,8 +526,7 @@ public class OverlayService extends Service {
                 JSONObject top = items.getJSONObject(0);
                 String id = top.optString("id");
                 if (!id.equals(lastResultId)) {
-                    if (!lastResultId.isEmpty()) showBubble(top.optString("title"), top.optString("body"));
-            notifyCharacters(top.optString("title"));
+                    if (!lastResultId.isEmpty()) showNotice(top.optString("title"), top.optString("body"));
                     lastResultId = id;
                 }
             }
@@ -494,8 +541,7 @@ public class OverlayService extends Service {
             }
             if (!lastParcelStamp.isEmpty() && !stamp.toString().equals(lastParcelStamp) && list != null && list.length() > 0) {
                 JSONObject first = list.getJSONObject(0);
-                showBubble("Parcel " + first.optString("trackingNumber"), first.optString("statusText"));
-                notifyCharacters("Parcel " + first.optString("trackingNumber"));
+                showNotice("Parcel " + first.optString("trackingNumber"), first.optString("statusText"));
             }
             lastParcelStamp = stamp.toString();
             String challenges = githubFile(owner, repo, branch, token, "routines/challenges.json");
@@ -505,7 +551,7 @@ public class OverlayService extends Service {
                     JSONObject challenge = waiting.getJSONObject(i);
                     if ("waiting".equals(challenge.optString("status")) && !challenge.optString("id").equals(lastChallengeId)) {
                         lastChallengeId = challenge.optString("id");
-                        showBubble("Saathi needs you", challenge.optString("prompt"));
+                        showNotice("Saathi needs you", challenge.optString("prompt"));
                         break;
                     }
                 }
@@ -515,11 +561,11 @@ public class OverlayService extends Service {
     }
 
     private void listenNtfy() {
-        while (running || walkers.isEmpty()) {
+        while (running) {
             String topic = getSharedPreferences(PREFS, 0).getString("ntfyTopic", "");
             if (topic == null || topic.isEmpty()) {
                 sleep(30000);
-                if (!running && walkers.isEmpty()) return;
+                if (!running) return;
                 continue;
             }
             HttpURLConnection conn = null;
@@ -531,7 +577,7 @@ public class OverlayService extends Service {
                 while (running && (line = reader.readLine()) != null) {
                     JSONObject msg = new JSONObject(line);
                     if ("message".equals(msg.optString("event"))) {
-                        showBubble(msg.optString("title", "Saathi"), msg.optString("message"));
+                        showNotice(msg.optString("title", "Saathi"), msg.optString("message"));
                     }
                 }
             } catch (Exception ignored) {
@@ -566,7 +612,8 @@ public class OverlayService extends Service {
             .setContentText(text)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pending)
-            .addAction(0, hidden ? "Show helpers" : "Hide helpers", togglePending)
+            .addAction(0, hidden ? "Show" : "Hide", togglePending)
+            .addAction(0, "Stop", PendingIntent.getService(this, 8, new Intent(this, OverlayService.class).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)
             .setSilent(true)
             .build();
@@ -575,7 +622,7 @@ public class OverlayService extends Service {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL, "Saathi overlay", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Keeps helper characters walking over other apps");
+            channel.setDescription("Keeps the floating helper over other apps");
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
     }
@@ -587,112 +634,19 @@ public class OverlayService extends Service {
         }
     }
 
-    private class Walker {
-        final HelperView view;
-        final WindowManager.LayoutParams params;
-        int dir;
-
-        Walker(HelperView view, WindowManager.LayoutParams params, int dir) {
-            this.view = view;
-            this.params = params;
-            this.dir = dir;
-        }
-
-        void step(int width) {
-            params.x += dir * 3;
-            if (params.x < 8) {
-                params.x = 8;
-                dir = 1;
-            }
-            if (params.x > width - 80) {
-                params.x = width - 80;
-                dir = -1;
-            }
-            view.setScaleX(dir);
-        }
-    }
-
-    private void notifyCharacters(String title) {
-        if (characterStage == null || title == null) return;
-        String script = "window.dispatchEvent(new CustomEvent('saathi-overlay-event',{detail:" + JSONObject.quote(title) + "}));";
-        handler.post(() -> {
-            if (characterStage != null) characterStage.evaluateJavascript(script, null);
-        });
-    }
-
-    private class StageBridge {
-        @JavascriptInterface
-        public void setMenuOpen(boolean open) {
-            handler.post(() -> {
-                if (characterStage == null || stageParams == null) return;
-                DisplayMetrics metrics = getResources().getDisplayMetrics();
-                int size = Math.round((open ? 280 : 72) * metrics.density);
-                stageParams.width = size;
-                stageParams.height = size;
-                try {
-                    windowManager.updateViewLayout(characterStage, stageParams);
-                } catch (Exception ignored) {
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public void place(int x, int y, int size) {
-            handler.post(() -> {
-                if (characterStage == null || stageParams == null) return;
-                float density = getResources().getDisplayMetrics().density;
-                stageParams.x = Math.round(x * density);
-                stageParams.y = Math.round(y * density);
-                stageParams.width = Math.round(size * density);
-                stageParams.height = Math.round(size * density);
-                try {
-                    windowManager.updateViewLayout(characterStage, stageParams);
-                } catch (Exception ignored) {
-                }
-            });
-        }
-
-        @JavascriptInterface
-        public void setDragging(boolean dragging) {
-            handler.post(() -> {
-                if (dragging) showCloseTarget();
-                else hideCloseTarget();
-            });
-        }
-
-        @JavascriptInterface
-        public void hideHelpers() {
-            handler.post(() -> {
-                getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
-                rebuildWalkers();
-            });
-        }
-
-        @JavascriptInterface
-        public void openChat() {
-            handler.post(() -> openPanel(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja"))));
-        }
-    }
-
-    private class TapDrag implements View.OnTouchListener {
-        private final WindowManager.LayoutParams params;
-        private final Runnable onTap;
+    private class BubbleDrag implements View.OnTouchListener {
         private int startX;
         private int startY;
         private float touchX;
         private float touchY;
         private boolean moved;
 
-        TapDrag(WindowManager.LayoutParams params, Runnable onTap) {
-            this.params = params;
-            this.onTap = onTap;
-        }
-
         @Override
         public boolean onTouch(View v, MotionEvent event) {
+            if (bubbleParams == null) return false;
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                startX = params.x;
-                startY = params.y;
+                startX = bubbleParams.x;
+                startY = bubbleParams.y;
                 touchX = event.getRawX();
                 touchY = event.getRawY();
                 moved = false;
@@ -701,13 +655,33 @@ public class OverlayService extends Service {
             if (event.getAction() == MotionEvent.ACTION_MOVE) {
                 int dx = Math.round(event.getRawX() - touchX);
                 int dy = Math.round(event.getRawY() - touchY);
-                if (Math.abs(dx) + Math.abs(dy) > 12) moved = true;
-                params.x = startX + dx;
-                params.y = startY + dy;
-                windowManager.updateViewLayout(v, params);
+                if (Math.abs(dx) + Math.abs(dy) > 12) {
+                    moved = true;
+                    showCloseTarget();
+                }
+                bubbleParams.x = startX + dx;
+                bubbleParams.y = startY + dy;
+                clampParams(bubbleParams, bubbleParams.width, getResources().getDisplayMetrics());
+                try {
+                    windowManager.updateViewLayout(v, bubbleParams);
+                } catch (Exception ignored) {
+                }
                 return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_UP && !moved) onTap.run();
+            if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                boolean close = moved && overCloseTarget();
+                hideCloseTarget();
+                if (!moved) {
+                    openPanel(migrateHelper(getSharedPreferences(PREFS, 0).getString("activeHelper", "raja")));
+                } else if (close) {
+                    getSharedPreferences(PREFS, 0).edit().putBoolean("helpersHidden", true).apply();
+                    rebuildBubble();
+                    startOverlayForeground(notification("Floating helper is hidden"));
+                } else {
+                    snapBubble();
+                }
+                return true;
+            }
             return true;
         }
     }

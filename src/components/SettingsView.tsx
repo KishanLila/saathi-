@@ -222,6 +222,13 @@ export function SettingsView({ settings, onChange }: { settings: AppSettings; on
           </select>
         </label>
         <p className="hint">Chat replies follow the language of each message, including Hinglish and Gujlish. Qwen local models handle Hindi and Gujarati better than Llama or Phi.</p>
+        <label>Answer style
+          <select value={settings.answerStyle || "auto"} onChange={(e) => patch({ answerStyle: e.target.value as AppSettings["answerStyle"] })}>
+            <option value="auto">Auto</option>
+            <option value="step">Always step by step</option>
+            <option value="normal">Normal</option>
+          </select>
+        </label>
       </section>
 
       <section className="card">

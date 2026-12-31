@@ -6,6 +6,7 @@ import { getSpeechRecognition, speakText, speechSupported, transcribeFallback, r
 import { HELPERS, helperById, migrateCharacterId } from "../mascots/cast";
 import { Avatar } from "../mascots/Avatar";
 import { ListenCard, useMicLevels } from "./ListenCard";
+import { GuideCard } from "./GuideCard";
 import { runChat } from "../providers";
 import { captureScreen, isNativeApp } from "../lib/native";
 import { listChats, saveChat } from "../lib/db";
@@ -135,6 +136,7 @@ export function OverlayChat({
         messages: pending.messages,
         system: `${live.systemPrompt}\n\n${active.system}\nThe active assistant for this turn is ${active.name}.\n${languageInstruction(detected)}`,
         handlers: { onText: () => undefined },
+        forceGuide: /i'?m stuck|make it step by step/i.test(prompt),
       });
       const answer: ChatMessage = {
         id: uid("msg"),
@@ -147,7 +149,9 @@ export function OverlayChat({
         providerContents: result.providerContents,
         providerToolCalls: result.providerToolCalls,
         providerMessages: result.providerMessages,
+        guide: result.guide,
       };
+      if (result.guide) answer.content = result.guide.title;
       const next = { ...pending, messages: [...pending.messages, answer], updatedAt: Date.now(), title: pending.title || `Quick chat · ${active.name}` };
       setChat(next);
       await saveChat(next);
@@ -227,7 +231,22 @@ export function OverlayChat({
         {(chat?.messages || []).map((message) => (
           <article key={message.id} className={`bubble ${message.role} ${message.error ? "error" : ""}`}>
             <p className="chat-stamp">{stamp(message.createdAt)}</p>
-            {message.role === "assistant" ? <Markdown text={message.content} /> : <p>{message.content}</p>}
+            {message.guide ? (
+              <GuideCard
+                guide={message.guide}
+                settings={settings}
+                onChange={(guide) => {
+                  if (!chat) return;
+                  const next = { ...chat, messages: chat.messages.map((row) => (row.id === message.id ? { ...row, guide } : row)), updatedAt: Date.now() };
+                  setChat(next);
+                  void saveChat(next);
+                }}
+                onStuck={(note, image) => {
+                  if (image) setShot(image);
+                  void ask(`I'm stuck on step ${message.guide!.index + 1} of "${message.guide!.title}". ${note} Please adapt the next steps.`);
+                }}
+              />
+            ) : message.role === "assistant" ? <Markdown text={message.content} /> : <p>{message.content}</p>}
             {message.error && message.errorDetail && (
               <details className="error-details">
                 <summary>Details</summary>
